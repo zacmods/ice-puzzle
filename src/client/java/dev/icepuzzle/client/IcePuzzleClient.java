@@ -2,8 +2,6 @@ package dev.icepuzzle.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
-import org.lwjgl.glfw.GLFW;
-
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -23,11 +21,18 @@ import dev.icepuzzle.Network;
 public class IcePuzzleClient implements ClientModInitializer {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(IcePuzzle.id("controls"));
 
-	private static final KeyMapping LEFT = key("left", GLFW.GLFW_KEY_LEFT);
-	private static final KeyMapping RIGHT = key("right", GLFW.GLFW_KEY_RIGHT);
-	private static final KeyMapping CAST = key("cast", GLFW.GLFW_KEY_RIGHT_SHIFT);
-	private static final KeyMapping RESET = key("reset", GLFW.GLFW_KEY_R);
-	private static final KeyMapping EXIT = key("exit", GLFW.GLFW_KEY_X);
+	// Default keys, as GLFW key codes.
+	private static final int KEY_RIGHT_ARROW = 262;
+	private static final int KEY_LEFT_ARROW = 263;
+	private static final int KEY_RIGHT_SHIFT = 344;
+	private static final int KEY_R = 82;
+	private static final int KEY_X = 88;
+
+	private static final KeyMapping LEFT = key("left", KEY_LEFT_ARROW);
+	private static final KeyMapping RIGHT = key("right", KEY_RIGHT_ARROW);
+	private static final KeyMapping CAST = key("cast", KEY_RIGHT_SHIFT);
+	private static final KeyMapping RESET = key("reset", KEY_R);
+	private static final KeyMapping EXIT = key("exit", KEY_X);
 
 	private Network.HeldKeys lastSent = Network.HeldKeys.NONE;
 
