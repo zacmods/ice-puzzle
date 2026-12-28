@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "icepuzzle",
+	"version": "${version}",
+	"name": "Ice Puzzle",
+	"description": "Grid-based sliding-ice puzzle mechanics: conjure ice with a wand, push it, and smother every flame.",
+	"authors": [],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"dev.icepuzzle.IcePuzzle"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
