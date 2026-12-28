@@ -16,6 +16,7 @@ public class IcePuzzle implements ModInitializer {
 		ModContent.init();
 		IceEngine.init();
 		Boards.init();
+		Puppets.init();
 		LOGGER.info("Ice Puzzle loaded");
 	}
 

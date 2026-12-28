@@ -36,10 +36,12 @@ import net.minecraft.world.level.block.state.BlockState;
  * builds them in the world, and remembers where they are.
  *
  * A board is built as a vertical slice along the X axis (east = right) at the
- * player's position, with the player standing on the board's P cell.
- *   z-1: barriers (invisible front wall)
+ * player's position, with the player standing on the board's P cell. It's
+ * viewed from the south (that's where the puppet-mode camera sits):
+ *   z-1: tinted glass (dark backdrop; glass is non-sticky so ice won't freeze to it)
  *   z  : the board
- *   z+1: tinted glass (dark backdrop; glass is non-sticky so ice won't freeze to it)
+ *   z+1: barriers (invisible front wall)
+ * In puppet mode the board is built high up (Puppets.SKY_Y) so nothing blocks the view.
  */
 public final class Boards {
 	private Boards() {}
@@ -95,6 +97,9 @@ public final class Boards {
 				Commands.literal("icepuzzle")
 						.then(Commands.literal("list").executes(Boards::listCommand))
 						.then(Commands.literal("reset").executes(Boards::resetCommand))
+						.then(Commands.literal("mode")
+								.then(Commands.literal("puppet").executes(ctx -> modeCommand(ctx, true)))
+								.then(Commands.literal("player").executes(ctx -> modeCommand(ctx, false))))
 						.then(Commands.literal("next")
 								.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 								.executes(Boards::nextCommand))
@@ -173,49 +178,73 @@ public final class Boards {
 
 	private static int buildCommand(CommandContext<CommandSourceStack> ctx, int number) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
-		Placed last = LAST.get(player.getUUID());
-		// Building again from inside the last board reuses its spot, so boards don't pile up.
-		boolean insideLast = last != null
-				&& player.level() instanceof ServerLevel level
-				&& last.contains(level, player.blockPosition());
-		BlockPos anchor = insideLast ? last.anchor() : player.blockPosition();
-		return build(ctx.getSource(), player, number, anchor) ? Command.SINGLE_SUCCESS : 0;
+		return build(player, number, anchorFor(player)) ? Command.SINGLE_SUCCESS : 0;
 	}
 
 	private static int resetCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
-		Placed last = LAST.get(player.getUUID());
-		if (last == null) {
+		if (LAST.get(player.getUUID()) == null) {
 			ctx.getSource().sendFailure(Component.literal("No board to reset. Build one with /icepuzzle board <number>."));
 			return 0;
 		}
-		return build(ctx.getSource(), player, last.number(), last.anchor()) ? Command.SINGLE_SUCCESS : 0;
+		return rebuild(player) ? Command.SINGLE_SUCCESS : 0;
 	}
 
 	private static int nextCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
 		Placed last = LAST.get(player.getUUID());
 		if (last == null) {
-			return build(ctx.getSource(), player, 1, player.blockPosition()) ? Command.SINGLE_SUCCESS : 0;
+			return build(player, 1, anchorFor(player)) ? Command.SINGLE_SUCCESS : 0;
 		}
 		if (last.number() >= BOARDS.size()) {
 			ctx.getSource().sendFailure(Component.literal("That was the last board!"));
 			return 0;
 		}
-		return build(ctx.getSource(), player, last.number() + 1, last.anchor()) ? Command.SINGLE_SUCCESS : 0;
+		return build(player, last.number() + 1, last.anchor()) ? Command.SINGLE_SUCCESS : 0;
+	}
+
+	private static int modeCommand(CommandContext<CommandSourceStack> ctx, boolean puppet) throws CommandSyntaxException {
+		ServerPlayer player = ctx.getSource().getPlayerOrException();
+		Puppets.setPuppetMode(player, puppet);
+		if (LAST.get(player.getUUID()) != null) {
+			rebuild(player); // switch the current board over
+		} else {
+			if (!puppet) {
+				Puppets.end(player, true);
+			}
+			player.sendSystemMessage(Component.literal((puppet ? "Puppet" : "Player") + " mode on. Build a board with /icepuzzle board 1."));
+		}
+		return Command.SINGLE_SUCCESS;
+	}
+
+	/** Rebuild the player's current board in place (also used when Dana gets burned). */
+	public static boolean rebuild(ServerPlayer player) {
+		Placed last = LAST.get(player.getUUID());
+		return last != null && build(player, last.number(), last.anchor());
+	}
+
+	/** Where to build: reuse the current board's spot if the player is on it or watching it. */
+	private static BlockPos anchorFor(ServerPlayer player) {
+		Placed last = LAST.get(player.getUUID());
+		if (last != null && (Puppets.inSession(player) || last.contains(player.level(), player.blockPosition()))) {
+			return last.anchor();
+		}
+		return player.blockPosition();
 	}
 
 	// --- Building -------------------------------------------------------------
 
-	private static boolean build(CommandSourceStack source, ServerPlayer player, int number, BlockPos anchor) {
+	private static boolean build(ServerPlayer player, int number, BlockPos requestedAnchor) {
 		if (number < 1 || number > BOARDS.size()) {
-			source.sendFailure(Component.literal("There are " + BOARDS.size() + " boards (1-" + BOARDS.size() + ")."));
+			player.sendSystemMessage(Component.literal("There are " + BOARDS.size() + " boards (1-" + BOARDS.size() + ")."));
 			return false;
 		}
-		if (!(player.level() instanceof ServerLevel level)) {
-			return false;
-		}
+		ServerLevel level = player.level();
 		Board board = BOARDS.get(number - 1);
+		boolean puppet = Puppets.isPuppetMode(player);
+		BlockPos anchor = puppet
+				? new BlockPos(requestedAnchor.getX(), Puppets.SKY_Y, requestedAnchor.getZ())
+				: requestedAnchor;
 
 		// Find the player's start cell.
 		int px = -1, py = -1;
@@ -228,7 +257,7 @@ public final class Boards {
 			}
 		}
 		if (px < 0) {
-			source.sendFailure(Component.literal("Board " + number + " has no start (P)."));
+			player.sendSystemMessage(Component.literal("Board " + number + " has no start (P)."));
 			return false;
 		}
 
@@ -251,8 +280,8 @@ public final class Boards {
 		for (int y = 0; y < board.height(); y++) {
 			for (int x = 0; x < board.width(); x++) {
 				BlockPos cell = origin.offset(x, y, 0);
-				level.setBlock(cell.north(), FRONT, UPDATE_CLIENTS);
-				level.setBlock(cell.south(), BACK, UPDATE_CLIENTS);
+				level.setBlock(cell.south(), FRONT, UPDATE_CLIENTS);
+				level.setBlock(cell.north(), BACK, UPDATE_CLIENTS);
 				char c = board.at(x, y);
 				if (c == '#') {
 					boolean underFlame = y + 1 < board.height() && board.at(x, y + 1) == 'F';
@@ -277,12 +306,18 @@ public final class Boards {
 		ACTIVE.add(placed);
 		LAST.put(player.getUUID(), placed);
 
-		player.teleportTo(anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5);
 		player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false, true));
-
-		source.sendSuccess(() -> Component.literal("Board " + number + ": " + board.title()
+		player.sendSystemMessage(Component.literal("Board " + number + ": " + board.title()
 				+ (board.hint().isEmpty() ? "" : "\n" + board.hint())
-				+ "\n/icepuzzle reset to start over."), false);
+				+ "\n/icepuzzle reset to start over."));
+
+		if (puppet) {
+			Puppets.start(player, level, anchor, origin, board.width(), board.height());
+		} else {
+			Puppets.end(player, false);
+			player.teleportTo(anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5);
+			player.resetFallDistance();
+		}
 		return true;
 	}
 

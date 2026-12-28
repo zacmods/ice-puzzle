@@ -138,8 +138,13 @@ public final class IceEngine {
 
 	/** Wand: toggle ice in the cell one forward and one down from the player's feet. */
 	public static void castWand(ServerLevel level, Player player) {
+		castWand(level, player.blockPosition(), player.getDirection());
+	}
+
+	/** Toggle ice one cell forward (facing) and one down from feet. Used by players and by Dana. */
+	public static void castWand(ServerLevel level, BlockPos feet, Direction facing) {
 		LevelState st = state(level);
-		BlockPos target = player.blockPosition().relative(player.getDirection()).below();
+		BlockPos target = feet.relative(facing).below();
 		BlockState current = level.getBlockState(target);
 
 		if (current.is(ModContent.MAGIC_ICE)) {
@@ -420,7 +425,7 @@ public final class IceEngine {
 		return null;
 	}
 
-	private static boolean isFlame(BlockState state) {
+	public static boolean isFlame(BlockState state) {
 		return state.is(ModContent.FLAMES);
 	}
 

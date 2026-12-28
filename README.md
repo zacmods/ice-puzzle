@@ -60,6 +60,23 @@ Commands (`board` and `next` need cheats/op):
 - `/icepuzzle next` builds the next board in the same spot.
 - `/icepuzzle reset` rebuilds your current board.
 - `/icepuzzle list` lists the boards.
+- `/icepuzzle mode puppet` / `/icepuzzle mode player` switches how you play (see below) and rebuilds your current board.
+
+### Two ways to play
+
+**Player mode** (default): you are on the board yourself. You walk, push ice by walking into it, and cast with the Ice Wand.
+
+**Puppet mode**: the board is built high in the sky, and you watch it from a fixed camera in front while steering **Dana** (an Allay) around the grid:
+
+| Key | Action |
+|---|---|
+| A / D | Walk left / right. Tap the other way to turn in place. |
+| (walk into ice) | Push it. If it can't move, Dana climbs onto it. |
+| Space | Cast: make or remove ice diagonally below and in front of Dana |
+| Sneak | Leave puppet mode (you go back to where you started) |
+
+Dana is one block tall, climbs one-block steps, and can fall any distance, like the original game. Falling onto a flame restarts the board.
+Every board can be solved in both modes (`python3 tools/boardsim.py --puppet`).
 
 Boards are built along the X axis (east is right). Build them in open space: the board replaces whatever is there.
 Building gives you Night Vision, because the boards are dark inside. Play in Adventure mode so you can't break the walls.
@@ -87,6 +104,7 @@ python3 tools/boardsim.py              # check every board
 python3 tools/boardsim.py 7 --moves    # shortest solution for board 7
 python3 tools/boardsim.py 7 --show     # every step drawn out
 python3 tools/boardsim.py --leaps      # also allow gap jumps, to spot shortcuts
+python3 tools/boardsim.py --puppet     # puppet-mode rules (Dana)
 ```
 
 The solver's player can walk, step up one block, fall at most 3 blocks (more would cause fall damage), use the wand, and push.
@@ -115,6 +133,5 @@ It compiles against 26.4.1 in CI, but it hasn't been play-tested yet. Two things
 ## Ideas for v2
 
 - Smooth sliding with block display entities, instead of moving one cell at a time
-- Puppet-camera mode with true grid movement for "Dana", using the player-input predicate
 - A level-controller block: bounds, reset button, flame counter, and "next level" teleport
 - Fire pots, and other blocks from the original game
