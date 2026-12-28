@@ -39,7 +39,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * player's position, with the player standing on the board's P cell.
  *   z-1: barriers (invisible front wall)
  *   z  : the board
- *   z+1: black stained glass (backdrop; glass is non-sticky so ice won't freeze to it)
+ *   z+1: tinted glass (dark backdrop; glass is non-sticky so ice won't freeze to it)
  */
 public final class Boards {
 	private Boards() {}
@@ -48,7 +48,7 @@ public final class Boards {
 	private static final BlockState FLAME_BASE = Blocks.SOUL_SOIL.defaultBlockState();
 	private static final BlockState FLAME = Blocks.SOUL_FIRE.defaultBlockState();
 	private static final BlockState FRONT = Blocks.BARRIER.defaultBlockState();
-	private static final BlockState BACK = Blocks.BLACK_STAINED_GLASS.defaultBlockState();
+	private static final BlockState BACK = Blocks.TINTED_GLASS.defaultBlockState();
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 	private static final int UPDATE_CLIENTS = 2;
 	private static final int UPDATE_ALL = 3;

@@ -1,6 +1,7 @@
 {
   "values": [
     "minecraft:barrier",
+    { "id": "minecraft:tinted_glass", "required": false },
     { "id": "#minecraft:impermeable", "required": false }
   ]
 }
