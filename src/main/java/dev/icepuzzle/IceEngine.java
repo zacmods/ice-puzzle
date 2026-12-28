@@ -124,7 +124,7 @@ public final class IceEngine {
 			markNeighbors(st, target);
 		} else if (current.isAir() && !occupied(level, target)) {
 			level.setBlock(target, ModContent.MAGIC_ICE.defaultBlockState(), UPDATE_ALL);
-			sound(level, target, SoundEvents.GLASS_PLACE, 1.0F, 1.6F);
+			blockSound(level, target, SoundEvents.GLASS.placeSound(), 1.0F, 1.6F);
 			st.dirty.add(target); // falls unless it's frozen to a wall
 		}
 	}
@@ -136,7 +136,7 @@ public final class IceEngine {
 			return false;
 		}
 		if (isFrozen(level, st, pos)) {
-			sound(level, pos, SoundEvents.STONE_HIT, 0.6F, 0.6F);
+			blockSound(level, pos, SoundEvents.STONE.placeSound(), 0.6F, 0.6F);
 			return false;
 		}
 		if (level.getBlockState(pos.below()).isAir()) {
@@ -153,7 +153,7 @@ public final class IceEngine {
 			return false;
 		}
 		st.moving.put(pos.immutable(), dir);
-		sound(level, pos, SoundEvents.GLASS_HIT, 0.8F, 1.2F);
+		blockSound(level, pos, SoundEvents.GLASS.placeSound(), 0.8F, 1.9F);
 		return true;
 	}
 
@@ -205,9 +205,9 @@ public final class IceEngine {
 		st.dirty.clear();
 
 		// Bottom-up, then by x and z: a fixed order, so the result is always the same.
-		work.sort(Comparator.comparingInt(BlockPos::getY)
-				.thenComparingInt(BlockPos::getX)
-				.thenComparingInt(BlockPos::getZ));
+		work.sort(Comparator.<BlockPos>comparingInt(p -> p.getY())
+				.thenComparingInt(p -> p.getX())
+				.thenComparingInt(p -> p.getZ()));
 
 		Set<BlockPos> arrived = new HashSet<>(); // cells that ice moved into this step
 		for (int i = 0; i < work.size(); i++) {
@@ -257,7 +257,7 @@ public final class IceEngine {
 		}
 		if (motion == Direction.DOWN) {
 			st.moving.remove(pos); // landed
-			sound(level, pos, SoundEvents.GLASS_STEP, 1.0F, 0.8F);
+			blockSound(level, pos, SoundEvents.GLASS.placeSound(), 1.0F, 0.7F);
 			return null;
 		}
 		if (motion == null) {
@@ -276,7 +276,7 @@ public final class IceEngine {
 			return next;
 		}
 		st.moving.remove(pos); // hit something
-		sound(level, pos, SoundEvents.STONE_HIT, 0.7F, 1.4F);
+		blockSound(level, pos, SoundEvents.STONE.placeSound(), 0.7F, 1.4F);
 		return null;
 	}
 
@@ -382,5 +382,10 @@ public final class IceEngine {
 
 	private static void sound(ServerLevel level, BlockPos pos, SoundEvent sound, float volume, float pitch) {
 		level.playSound(null, pos, sound, SoundSource.BLOCKS, volume, pitch);
+	}
+
+	/** Block sounds live in per-material sets in 26.4 (e.g. SoundEvents.GLASS.placeSound()). */
+	private static void blockSound(ServerLevel level, BlockPos pos, java.util.Optional<SoundEvent> sound, float volume, float pitch) {
+		sound.ifPresent(s -> level.playSound(null, pos, s, SoundSource.BLOCKS, volume, pitch));
 	}
 }
