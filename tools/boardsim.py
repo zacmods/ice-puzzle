@@ -17,6 +17,7 @@ Usage:
   python3 tools/boardsim.py 3 --show             # solve board 3 and print each step
   python3 tools/boardsim.py --leaps              # also allow gap jumps
   python3 tools/boardsim.py --moves              # list each solution's moves
+  python3 tools/boardsim.py --puppet             # puppet-mode rules (Dana: 1 tall, any fall is safe)
 
 Board files (src/main/resources/icepuzzle_boards/NN.txt):
   title: <name>
@@ -70,7 +71,8 @@ class Board:
 class Sim:
     """One mutable game state. Physics copied from IceEngine.java."""
 
-    def __init__(self, board, player, ice, flames):
+    def __init__(self, board, player, ice, flames, puppet=False):
+        self.puppet = puppet
         self.b = board
         self.player = player
         self.ice = set(ice)
@@ -91,7 +93,7 @@ class Sim:
 
     def occupied(self, c):
         px, py = self.player
-        return c == (px, py) or c == (px, py + 1)
+        return c == (px, py) or (not self.puppet and c == (px, py + 1))
 
     # --- engine ---
     def frozen(self, start):
@@ -193,7 +195,7 @@ class Sim:
                 return False
             y -= 1
             fell += 1
-        if fell > MAX_FALL:
+        if fell > MAX_FALL and not self.puppet:
             return False
         self.player = (x, y)
         return True
@@ -238,6 +240,26 @@ class Sim:
         self.player = (lx, ly)
         return True
 
+    def puppet_move(self, d):
+        """Puppet mode (Puppets.java): walking into ice pushes it; if it won't move, climb it."""
+        x, y = self.player
+        t = (x + d, y)
+        if t in self.ice:
+            snapshot = (set(self.ice), set(self.flames), dict(self.moving), set(self.dirty))
+            if self.push(d):
+                return True
+            self.ice, self.flames, self.moving, self.dirty = snapshot
+            self.failed = False
+        if self.free(t):
+            self.player = t
+            return self.player_gravity()
+        if t in self.flames:
+            return False
+        if self.solid(t) and self.inside(t) and self.free((x, y + 1)) and self.free((x + d, y + 1)):
+            self.player = (x + d, y + 1)
+            return True
+        return False
+
     def wand(self, d):
         x, y = self.player
         t = (x + d, y - 1)
@@ -270,8 +292,13 @@ class Sim:
         return self.settle()
 
 
-def actions(leaps):
+def actions(leaps, puppet=False):
     acts = []
+    if puppet:
+        for d, name in ((-1, "left"), (1, "right")):
+            acts.append((f"move {name}", lambda s, d=d: s.puppet_move(d)))
+            acts.append((f"wand {name}", lambda s, d=d: s.wand(d)))
+        return acts
     for d, name in ((-1, "left"), (1, "right")):
         acts.append((f"walk {name}", lambda s, d=d: s.walk(d)))
         acts.append((f"step up {name}", lambda s, d=d: s.stepup(d)))
@@ -286,9 +313,9 @@ def actions(leaps):
     return acts
 
 
-def solve(board, leaps=False, limit=400000):
-    acts = actions(leaps)
-    start = Sim(board, board.player, board.ice, board.flames)
+def solve(board, leaps=False, limit=400000, puppet=False):
+    acts = actions(leaps, puppet)
+    start = Sim(board, board.player, board.ice, board.flames, puppet)
     if not start.player_gravity():
         raise ValueError("start position is unsupported")
     key0 = (start.player, frozenset(start.ice), frozenset(start.flames))
@@ -304,7 +331,7 @@ def solve(board, leaps=False, limit=400000):
                 path.append(name)
             return list(reversed(path)), len(prev)
         for name, fn in acts:
-            s = Sim(board, player, ice, flames)
+            s = Sim(board, player, ice, flames, puppet)
             if not fn(s):
                 continue
             nk = (s.player, frozenset(s.ice), frozenset(s.flames))
@@ -328,9 +355,9 @@ def render(board, player, ice, flames):
     return "\n".join(out)
 
 
-def replay(board, path):
-    acts = dict(actions(True))
-    s = Sim(board, board.player, board.ice, board.flames)
+def replay(board, path, puppet=False):
+    acts = dict(actions(True, puppet))
+    s = Sim(board, board.player, board.ice, board.flames, puppet)
     s.player_gravity()
     print(render(board, s.player, s.ice, s.flames), "\n")
     for name in path:
@@ -342,6 +369,7 @@ def replay(board, path):
 def main():
     args = sys.argv[1:]
     leaps = "--leaps" in args
+    puppet = "--puppet" in args
     show = "--show" in args
     nums = [a for a in args if a.isdigit()]
     files = sorted(BOARD_DIR.glob("[0-9][0-9].txt"))
@@ -349,14 +377,14 @@ def main():
         files = [BOARD_DIR / f"{int(n):02d}.txt" for n in nums]
     for f in files:
         b = Board(f)
-        path, n = solve(b, leaps=False)
+        path, n = solve(b, leaps=False, puppet=puppet)
         line = f"{f.stem} {b.title!r:28} {b.w}x{b.h}  "
         if path is None:
             line += f"UNSOLVABLE ({n} states)"
         else:
             core = sum(1 for p in path if p.startswith(("wand", "push")))
             line += f"solved in {len(path)} moves ({core} wand/push), {n} states"
-        if leaps:
+        if leaps and not puppet:
             lp, _ = solve(b, leaps=True)
             if lp is not None:
                 lcore = sum(1 for p in lp if p.startswith(("wand", "push")))
@@ -365,7 +393,7 @@ def main():
         if "--moves" in args and path:
             print("    " + ", ".join(path))
         if show and path:
-            replay(b, path)
+            replay(b, path, puppet)
 
 
 if __name__ == "__main__":
