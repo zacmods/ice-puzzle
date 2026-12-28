@@ -50,14 +50,11 @@ Each step (every 2 ticks), moving ice is updated bottom-up in a fixed order, so 
 
 Constants at the top of `IceEngine.java`: `STEP_TICKS` (slide speed), `PUSH_HOLD_TICKS` (how long to walk into ice before it moves), `FLAME_SCAN_RADIUS`.
 
-## If it doesn't compile
+## Status
 
-The registration, events and `Item.use` match Fabric's own 26.4 reference code. The calls below were written from older Mojang mappings and are the likeliest to have been renamed:
-
-- `BlockSoundSets.GLASS` (ModContent): use any `BlockSoundSets` constant
-- `SoundEvents.GLASS_PLACE / GLASS_HIT / GLASS_STEP / STONE_HIT / FIRE_EXTINGUISH / PLAYER_LEVELUP`: if any is now a `Holder`, add `.value()`
-- `level.levelEvent(2001, ...)`, `level.sendParticles(...)`, `new AABB(pos)`, `state.isCollisionShapeFullBlock(...)`
-- `player.horizontalCollision` (walk-to-push): if walking into ice doesn't push it, punching still will
+It compiles against 26.4.1 in CI, but it hasn't been play-tested yet. Two things to check first:
+- **Walk-to-push** relies on the server seeing `player.horizontalCollision`. If walking into ice doesn't push it, punching still will.
+- **Rule choices** where the original game's behavior was uncertain: frozen ice can't be pushed, falling ice doesn't catch on walls, and pushed ice stops sliding after it falls.
 
 ## Ideas for v2
 
