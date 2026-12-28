@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -385,7 +386,7 @@ public final class IceEngine {
 	}
 
 	/** Block sounds live in per-material sets in 26.4 (e.g. SoundEvents.GLASS.placeSound()). */
-	private static void blockSound(ServerLevel level, BlockPos pos, java.util.Optional<SoundEvent> sound, float volume, float pitch) {
-		sound.ifPresent(s -> level.playSound(null, pos, s, SoundSource.BLOCKS, volume, pitch));
+	private static void blockSound(ServerLevel level, BlockPos pos, java.util.Optional<Holder<SoundEvent>> sound, float volume, float pitch) {
+		sound.ifPresent(s -> level.playSound(null, pos, s.value(), SoundSource.BLOCKS, volume, pitch));
 	}
 }
