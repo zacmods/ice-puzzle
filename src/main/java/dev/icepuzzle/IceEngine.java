@@ -90,14 +90,17 @@ public final class IceEngine {
 	public static void init() {
 		ServerTickEvents.END_LEVEL_TICK.register(IceEngine::tick);
 
-		// Punching Magic Ice pushes it away from the face you hit, and never breaks it.
+		// Punching Magic Ice never breaks it. Punching the block right beside your
+		// feet pushes it away from you (the same as walking into it).
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> {
 			if (player.isSpectator() || !level.getBlockState(pos).is(ModContent.MAGIC_ICE)) {
 				return InteractionResult.PASS;
 			}
-			if (level instanceof ServerLevel serverLevel) {
-				Direction dir = face.getAxis().isHorizontal() ? face.getOpposite() : player.getDirection();
-				push(serverLevel, pos, dir);
+			if (level instanceof ServerLevel serverLevel && player.onGround()) {
+				Direction dir = directionTo(player.blockPosition(), pos);
+				if (dir != null) {
+					push(serverLevel, pos, dir);
+				}
 			}
 			return InteractionResult.SUCCESS;
 		});
@@ -106,6 +109,29 @@ public final class IceEngine {
 			STATES.clear();
 			PUSH_HOLD.clear();
 		});
+	}
+
+	// --- Hooks for the board builder ------------------------------------------
+
+	/** Something at pos changed outside the engine: re-check the ice there. */
+	public static void notifyChanged(ServerLevel level, BlockPos pos) {
+		state(level).dirty.add(pos.immutable());
+	}
+
+	/** Drop all motion inside a box (the board there is being rebuilt). */
+	public static void forget(ServerLevel level, BlockPos min, BlockPos max) {
+		LevelState st = STATES.get(level);
+		if (st == null) {
+			return;
+		}
+		st.moving.keySet().removeIf(p -> inBox(p, min, max));
+		st.dirty.removeIf(p -> inBox(p, min, max));
+	}
+
+	private static boolean inBox(BlockPos p, BlockPos min, BlockPos max) {
+		return p.getX() >= min.getX() && p.getX() <= max.getX()
+				&& p.getY() >= min.getY() && p.getY() <= max.getY()
+				&& p.getZ() >= min.getZ() && p.getZ() <= max.getZ();
 	}
 
 	// --- Player actions -------------------------------------------------------
@@ -307,19 +333,35 @@ public final class IceEngine {
 		reportFlames(level, flamePos);
 	}
 
-	/** Counts flames near the puzzle and tells nearby players how many are left. */
+	/** Counts the flames left on this board (or nearby) and tells nearby players. */
 	private static void reportFlames(ServerLevel level, BlockPos center) {
-		int r = FLAME_SCAN_RADIUS;
+		Boards.Placed board = Boards.findAt(level, center);
+		BlockPos min, max;
+		if (board != null) {
+			min = board.min();
+			max = board.max();
+		} else {
+			int r = FLAME_SCAN_RADIUS;
+			min = center.offset(-r, -r, -r);
+			max = center.offset(r, r, r);
+		}
 		int left = 0;
-		for (BlockPos p : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, r, r))) {
+		for (BlockPos p : BlockPos.betweenClosed(min, max)) {
 			if (isFlame(level.getBlockState(p))) {
 				left++;
 			}
 		}
 
-		Component message = left == 0
-				? Component.literal("All flames out! Puzzle clear!")
-				: Component.literal(left + (left == 1 ? " flame left" : " flames left"));
+		Component message;
+		if (left > 0) {
+			message = Component.literal(left + (left == 1 ? " flame left" : " flames left"));
+		} else if (board == null) {
+			message = Component.literal("All flames out! Puzzle clear!");
+		} else if (board.number() < Boards.count()) {
+			message = Component.literal("Board " + board.number() + " clear! Next: /icepuzzle next");
+		} else {
+			message = Component.literal("Board " + board.number() + " clear! That's every board. Well done!");
+		}
 		for (ServerPlayer player : level.players()) {
 			if (player.blockPosition().closerThan(center, REPORT_DISTANCE)) {
 				player.sendOverlayMessage(message);
@@ -362,6 +404,20 @@ public final class IceEngine {
 				&& !isFlame(state)
 				&& !state.is(ModContent.NON_STICKY)
 				&& state.isCollisionShapeFullBlock(level, pos);
+	}
+
+	/** The horizontal direction from a player's feet to a block right beside them, or null. */
+	private static Direction directionTo(BlockPos feet, BlockPos pos) {
+		if (pos.getY() != feet.getY()) {
+			return null;
+		}
+		int dx = pos.getX() - feet.getX();
+		int dz = pos.getZ() - feet.getZ();
+		if (dx == 1 && dz == 0) return Direction.EAST;
+		if (dx == -1 && dz == 0) return Direction.WEST;
+		if (dx == 0 && dz == 1) return Direction.SOUTH;
+		if (dx == 0 && dz == -1) return Direction.NORTH;
+		return null;
 	}
 
 	private static boolean isFlame(BlockState state) {

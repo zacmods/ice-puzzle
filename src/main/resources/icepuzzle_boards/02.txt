@@ -1,0 +1,11 @@
+title: Down the Well
+hint: Pushed ice falls when there's nothing under it. Climb over to get behind it.
+##############
+#............#
+#............#
+#............#
+#...I.P......#
+#########.####
+#########.####
+#########F####
+##############

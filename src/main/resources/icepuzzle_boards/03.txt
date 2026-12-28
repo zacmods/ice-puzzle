@@ -1,0 +1,8 @@
+title: Thaw
+hint: Ice touching a wall is frozen and won't budge. Remove what it's holding on to.
+##############
+#............#
+#............#
+#............#
+#.P#II.....F.#
+##############

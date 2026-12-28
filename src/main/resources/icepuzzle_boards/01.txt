@@ -1,0 +1,8 @@
+title: First Light
+hint: Walk into the ice to push it. Ice that touches a flame puts it out.
+############
+#..........#
+#..........#
+#..........#
+#.P.I....F.#
+############
