@@ -362,10 +362,8 @@ public final class IceEngine {
 			message = Component.literal(left + (left == 1 ? " flame left" : " flames left"));
 		} else if (board == null) {
 			message = Component.literal("All flames out! Puzzle clear!");
-		} else if (board.number() < Boards.count()) {
-			message = Component.literal("Board " + board.number() + " clear! Next: /icepuzzle next");
 		} else {
-			message = Component.literal("Board " + board.number() + " clear! That's every board. Well done!");
+			message = Boards.onCleared(board);
 		}
 		for (ServerPlayer player : level.players()) {
 			if (player.blockPosition().closerThan(center, REPORT_DISTANCE)) {

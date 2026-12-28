@@ -1,4 +1,11 @@
 {
   "block.icepuzzle.magic_ice": "Magic Ice",
-  "item.icepuzzle.ice_wand": "Ice Wand"
+  "item.icepuzzle.ice_wand": "Ice Wand",
+  "key.category.icepuzzle.controls": "Ice Puzzle",
+  "key.categories.icepuzzle.controls": "Ice Puzzle",
+  "key.icepuzzle.left": "Dana: walk left",
+  "key.icepuzzle.right": "Dana: walk right",
+  "key.icepuzzle.cast": "Dana: cast ice",
+  "key.icepuzzle.reset": "Reset board",
+  "key.icepuzzle.exit": "Exit board"
 }

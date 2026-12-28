@@ -2,14 +2,12 @@ package dev.icepuzzle;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,19 +20,21 @@ import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 /**
  * Puppet mode: the player watches the board from a fixed camera in front of it
  * and steers "Dana" (an Allay) around the grid with the movement keys.
  *
  * The camera is an invisible armor stand the player rides, so the player can't
- * move, but their keys still reach the server (ServerPlayer#getLastClientInput).
+ * move. Two sets of keys reach the server and both work:
+ *   - vanilla movement (ServerPlayer#getLastClientInput): A / D and Space
+ *   - the mod's own keys (Network.HeldKeys, rebindable in Controls): arrows and Right Shift
  *
- *   A / D  walk left / right. Tap the other way to turn without moving.
- *          Walking into ice pushes it; if it won't move, Dana climbs onto it.
- *   Space  cast the wand (make or remove ice diagonally below and in front)
- *   Sneak  leave puppet mode (vanilla dismount)
+ *   Left / Right  walk. Tap the other way to turn without moving.
+ *                 Walking into ice pushes it; if it won't move, Dana climbs onto it.
+ *   Cast          make or remove ice diagonally below and in front
+ * Reset (R) and Exit (X) are handled in Network / Boards. Sneaking doesn't leave:
+ * if the vanilla dismount kicks in, the player is put straight back in the seat.
  *
  * Dana is one block tall, climbs one-block steps, and can fall any distance,
  * like the original. Falling onto a flame restarts the board.
@@ -42,8 +42,6 @@ import net.minecraft.world.phys.Vec3;
 public final class Puppets {
 	private Puppets() {}
 
-	/** Boards in puppet mode are built at this height so the camera has a clear view. */
-	public static final int SKY_Y = 200;
 	private static final int STEP_TICKS = 4;  // ticks per cell while a key is held
 	private static final int TURN_TICKS = 5;  // pause after turning before walking
 	private static final int FALL_TICKS = 2;  // ticks per cell when falling
@@ -55,55 +53,30 @@ public final class Puppets {
 		final ServerLevel level;
 		final Allay dana;
 		final ArmorStand camera;
-		final ServerLevel returnLevel;
-		final Vec3 returnPos;
-		final float returnYaw, returnPitch;
 		Direction facing = Direction.EAST;
 		int moveCooldown;
 		int fallCooldown;
-		boolean prevJump = true; // ignore a Space press that's already held when we start
+		boolean prevCast = true; // ignore a cast key that's already held when we start
+		int remountNotices;
 
-		Session(ServerLevel level, Allay dana, ArmorStand camera, ServerLevel returnLevel, Vec3 returnPos, float yaw, float pitch) {
+		Session(ServerLevel level, Allay dana, ArmorStand camera) {
 			this.level = level;
 			this.dana = dana;
 			this.camera = camera;
-			this.returnLevel = returnLevel;
-			this.returnPos = returnPos;
-			this.returnYaw = yaw;
-			this.returnPitch = pitch;
 		}
 	}
 
 	private static final Map<UUID, Session> SESSIONS = new HashMap<>();
-	private static final Set<UUID> PUPPET_MODE = new HashSet<>();
 
 	// --- Setup ----------------------------------------------------------------
 
 	public static void init() {
 		ServerTickEvents.END_SERVER_TICK.register(Puppets::tick);
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> end(handler.getPlayer(), true));
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-				end(player, true);
-			}
-			SESSIONS.clear();
-		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> SESSIONS.clear());
 	}
 
 	public static boolean inSession(ServerPlayer player) {
 		return SESSIONS.containsKey(player.getUUID());
-	}
-
-	public static boolean isPuppetMode(ServerPlayer player) {
-		return PUPPET_MODE.contains(player.getUUID());
-	}
-
-	public static void setPuppetMode(ServerPlayer player, boolean puppet) {
-		if (puppet) {
-			PUPPET_MODE.add(player.getUUID());
-		} else {
-			PUPPET_MODE.remove(player.getUUID());
-		}
 	}
 
 	// --- Starting and ending --------------------------------------------------
@@ -113,22 +86,7 @@ public final class Puppets {
 	 * origin is board cell (0, 0); width and height are the board's size in cells.
 	 */
 	public static void start(ServerPlayer player, ServerLevel level, BlockPos startCell, BlockPos origin, int width, int height) {
-		Session old = SESSIONS.remove(player.getUUID());
-		ServerLevel returnLevel;
-		Vec3 returnPos;
-		float yaw, pitch;
-		if (old != null) {
-			returnLevel = old.returnLevel;
-			returnPos = old.returnPos;
-			yaw = old.returnYaw;
-			pitch = old.returnPitch;
-			removeEntities(player, old);
-		} else {
-			returnLevel = player.level();
-			returnPos = player.position();
-			yaw = player.getYRot();
-			pitch = player.getXRot();
-		}
+		end(player);
 
 		Allay dana = new Allay(EntityTypes.ALLAY, level);
 		dana.setNoAi(true);
@@ -158,24 +116,16 @@ public final class Puppets {
 		player.startRiding(camera, true, true);
 		player.resetFallDistance();
 
-		SESSIONS.put(player.getUUID(), new Session(level, dana, camera, returnLevel, returnPos, yaw, pitch));
-		player.sendSystemMessage(Component.literal("Puppet mode: A/D walk, Space casts ice, Sneak to leave."));
+		SESSIONS.put(player.getUUID(), new Session(level, dana, camera));
+		player.sendSystemMessage(Component.literal("Walk: A/D or \u2190/\u2192   Cast: Space or Right Shift   Reset: R   Exit: X"));
 	}
 
-	/** Leave puppet mode. If sendBack, the player returns to where they started. */
-	public static void end(ServerPlayer player, boolean sendBack) {
+	/** Remove Dana and the camera, and take the player out of the seat. Doesn't move the player. */
+	public static void end(ServerPlayer player) {
 		Session s = SESSIONS.remove(player.getUUID());
 		if (s == null) {
 			return;
 		}
-		removeEntities(player, s);
-		if (sendBack) {
-			player.teleportTo(s.returnLevel, s.returnPos.x, s.returnPos.y, s.returnPos.z, Set.of(), s.returnYaw, s.returnPitch, true);
-			player.resetFallDistance();
-		}
-	}
-
-	private static void removeEntities(ServerPlayer player, Session s) {
 		if (player.isPassenger()) {
 			player.stopRiding();
 		}
@@ -199,12 +149,16 @@ public final class Puppets {
 				s.dana.discard();
 				continue;
 			}
-			if (!s.dana.isAlive() || !s.camera.isAlive() || !player.isPassenger()) {
-				// Sneaking dismounts: that's how the player leaves.
-				end(player, true);
-				player.sendSystemMessage(Component.literal(
-						"Left puppet mode. /icepuzzle reset to jump back in, or /icepuzzle mode player to play in person."));
+			if (!s.dana.isAlive() || !s.camera.isAlive()) {
+				Boards.rebuild(player); // something removed them: start the board over
 				continue;
+			}
+			if (!player.isPassenger()) {
+				// Vanilla dismounts on Sneak. Put the player back; X is the way out.
+				player.startRiding(s.camera, true, true);
+				if (s.remountNotices++ < 2) {
+					player.sendOverlayMessage(Component.literal("Press X (or /icepuzzle exit) to leave the board."));
+				}
 			}
 			update(player, s);
 		}
@@ -212,6 +166,10 @@ public final class Puppets {
 
 	private static void update(ServerPlayer player, Session s) {
 		Input input = player.getLastClientInput();
+		Network.HeldKeys keys = Network.held(player);
+		boolean left = input.left() || keys.left();
+		boolean right = input.right() || keys.right();
+		boolean cast = input.jump() || keys.cast();
 		ServerLevel level = s.level;
 		BlockPos cell = s.dana.blockPosition();
 
@@ -230,19 +188,19 @@ public final class Puppets {
 				moveDana(s, below);
 				s.fallCooldown = FALL_TICKS;
 			}
-			s.prevJump = input.jump();
+			s.prevCast = cast;
 			return;
 		}
 
-		// Wand on Space (once per press)
-		if (input.jump() && !s.prevJump) {
+		// Cast (once per press)
+		if (cast && !s.prevCast) {
 			IceEngine.castWand(level, cell, s.facing);
 		}
-		s.prevJump = input.jump();
+		s.prevCast = cast;
 
 		// Walking. The camera looks north, so the player's right is east.
-		Direction dir = input.right() && !input.left() ? Direction.EAST
-				: input.left() && !input.right() ? Direction.WEST
+		Direction dir = right && !left ? Direction.EAST
+				: left && !right ? Direction.WEST
 				: null;
 		if (dir == null) {
 			s.moveCooldown = 0;

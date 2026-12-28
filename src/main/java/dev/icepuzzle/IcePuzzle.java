@@ -14,6 +14,8 @@ public class IcePuzzle implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModContent.init();
+		PlayerData.init();
+		Network.init();
 		IceEngine.init();
 		Boards.init();
 		Puppets.init();

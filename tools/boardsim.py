@@ -13,13 +13,17 @@ what a Minecraft player can do inside a 1-block-thick board:
   leap     (optional) gap jumps that a real player can also make
 
 Usage:
-  python3 tools/boardsim.py                      # check every board
+  python3 tools/boardsim.py                      # check every board in both campaigns
+  python3 tools/boardsim.py classic 3 --moves    # one campaign / board
   python3 tools/boardsim.py 3 --show             # solve board 3 and print each step
   python3 tools/boardsim.py --leaps              # also allow gap jumps
   python3 tools/boardsim.py --moves              # list each solution's moves
-  python3 tools/boardsim.py --puppet             # puppet-mode rules (Dana: 1 tall, any fall is safe)
+  python3 tools/boardsim.py --puppet             # force Dana's rules (1 tall, any fall is safe)
 
-Board files (src/main/resources/icepuzzle_boards/NN.txt):
+Classic boards are checked with Dana's rules (--puppet), First Person boards with
+the player's rules (--player); either flag overrides that.
+
+Board files (src/main/resources/icepuzzle_boards/<campaign>/NN.txt):
   title: <name>
   hint: <one line>
   # wall   . air   I magic ice   F flame (needs a wall under it)   P player start
@@ -28,7 +32,10 @@ import sys
 from collections import deque
 from pathlib import Path
 
-BOARD_DIR = Path(__file__).resolve().parent.parent / "src/main/resources/icepuzzle_boards"
+BOARDS_ROOT = Path(__file__).resolve().parent.parent / "src/main/resources/icepuzzle_boards"
+# Each campaign is checked with its own rules: Classic is played as Dana (puppet), First Person in person.
+CAMPAIGNS = {"classic": True, "firstperson": False}
+BOARD_DIR = BOARDS_ROOT / "classic"
 MAX_FALL = 3
 MAX_GROUP = 256
 DOWN = "D"
@@ -369,31 +376,39 @@ def replay(board, path, puppet=False):
 def main():
     args = sys.argv[1:]
     leaps = "--leaps" in args
-    puppet = "--puppet" in args
     show = "--show" in args
     nums = [a for a in args if a.isdigit()]
-    files = sorted(BOARD_DIR.glob("[0-9][0-9].txt"))
-    if nums:
-        files = [BOARD_DIR / f"{int(n):02d}.txt" for n in nums]
-    for f in files:
-        b = Board(f)
-        path, n = solve(b, leaps=False, puppet=puppet)
-        line = f"{f.stem} {b.title!r:28} {b.w}x{b.h}  "
-        if path is None:
-            line += f"UNSOLVABLE ({n} states)"
-        else:
-            core = sum(1 for p in path if p.startswith(("wand", "push")))
-            line += f"solved in {len(path)} moves ({core} wand/push), {n} states"
-        if leaps and not puppet:
-            lp, _ = solve(b, leaps=True)
-            if lp is not None:
-                lcore = sum(1 for p in lp if p.startswith(("wand", "push")))
-                line += f" | with leaps: {len(lp)} moves ({lcore} wand/push)"
-        print(line)
-        if "--moves" in args and path:
-            print("    " + ", ".join(path))
-        if show and path:
-            replay(b, path, puppet)
+    campaigns = [a for a in args if a in CAMPAIGNS] or list(CAMPAIGNS)
+    for campaign in campaigns:
+        puppet = CAMPAIGNS[campaign]
+        if "--puppet" in args:
+            puppet = True
+        if "--player" in args:
+            puppet = False
+        folder = BOARDS_ROOT / campaign
+        files = sorted(folder.glob("[0-9][0-9].txt"))
+        if nums:
+            files = [folder / f"{int(n):02d}.txt" for n in nums]
+        print(f"== {campaign} ({'Dana' if puppet else 'player'} rules)")
+        for f in files:
+            b = Board(f)
+            path, n = solve(b, leaps=False, puppet=puppet)
+            line = f"{f.stem} {b.title!r:28} {b.w}x{b.h}  "
+            if path is None:
+                line += f"UNSOLVABLE ({n} states)"
+            else:
+                core = sum(1 for p in path if p.startswith(("wand", "push")))
+                line += f"solved in {len(path)} moves ({core} wand/push), {n} states"
+            if leaps and not puppet:
+                lp, _ = solve(b, leaps=True)
+                if lp is not None:
+                    lcore = sum(1 for p in lp if p.startswith(("wand", "push")))
+                    line += f" | with leaps: {len(lp)} moves ({lcore} wand/push)"
+            print(line)
+            if "--moves" in args and path:
+                print("    " + ", ".join(path))
+            if show and path:
+                replay(b, path, puppet)
 
 
 if __name__ == "__main__":

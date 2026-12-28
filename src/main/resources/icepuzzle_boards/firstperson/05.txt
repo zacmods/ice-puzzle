@@ -1,0 +1,12 @@
+title: Bridge Builder
+hint: The wand makes ice diagonally below you. Ice next to a wall sticks to it.
+################
+#..............#
+#..............#
+#..............#
+#.P.........I.F#
+####.....#######
+####.....#######
+####.....#######
+####.....#######
+################

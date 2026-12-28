@@ -1,0 +1,11 @@
+title: Point of No Return
+hint: Two flames, one block of ice down there. Once you drop, you can't climb back.
+##################
+#................#
+#................#
+#................#
+#.P..............#
+####.............#
+####.............#
+####F.....I.....F#
+##################

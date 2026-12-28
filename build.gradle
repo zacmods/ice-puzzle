@@ -7,9 +7,12 @@ base {
 }
 
 loom {
+	splitEnvironmentSourceSets()
+
 	mods {
 		"icepuzzle" {
 			sourceSet sourceSets.main
+			sourceSet sourceSets.client
 		}
 	}
 }
