@@ -29,12 +29,12 @@ public class IcePuzzleClient implements ClientModInitializer {
 	private static final int KEY_X = 88;
 	private static final int KEY_N = 78;
 
-	private static final KeyMapping LEFT = key("left", KEY_LEFT_ARROW);
-	private static final KeyMapping RIGHT = key("right", KEY_RIGHT_ARROW);
-	private static final KeyMapping CAST = key("cast", KEY_RIGHT_SHIFT);
-	private static final KeyMapping RESET = key("reset", KEY_R);
-	private static final KeyMapping EXIT = key("exit", KEY_X);
-	private static final KeyMapping NEXT = key("next", KEY_N);
+	public static final KeyMapping LEFT = key("left", KEY_LEFT_ARROW);
+	public static final KeyMapping RIGHT = key("right", KEY_RIGHT_ARROW);
+	public static final KeyMapping CAST = key("cast", KEY_RIGHT_SHIFT);
+	public static final KeyMapping RESET = key("reset", KEY_R);
+	public static final KeyMapping EXIT = key("exit", KEY_X);
+	public static final KeyMapping NEXT = key("next", KEY_N);
 
 	private Network.HeldKeys lastSent = Network.HeldKeys.NONE;
 

@@ -62,6 +62,12 @@ public final class PlayerData {
 			builder -> builder.persistent(Codec.STRING.listOf()).copyOnDeath()
 	);
 
+	/** Where the player was before going to the hub, so leaving the hub sends them back. */
+	public static final AttachmentType<ReturnPoint> HUB_RETURN = AttachmentRegistry.create(
+			IcePuzzle.id("hub_return"),
+			builder -> builder.persistent(ReturnPoint.CODEC).copyOnDeath()
+	);
+
 	/** The player's board slot next to the hub (so players' boards never overlap). */
 	public static final AttachmentType<Integer> SLOT = AttachmentRegistry.create(
 			IcePuzzle.id("slot"),

@@ -8,6 +8,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
@@ -42,6 +43,7 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * The hub: a small ice room where players pick a campaign and a board, so
@@ -50,7 +52,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * An op builds it once with /icepuzzle hub build (where they stand). Anyone can
  * go there with /icepuzzle hub. Right-click a pedestal (or the sign above it) to
  * open that campaign's board list. Board 1 is always open; each cleared board
- * opens the next.
+ * opens the next. The EXIT sign (or X) sends you back to where you were before.
+ * Hub blocks can't be broken outside Creative.
  *
  * Boards started from the hub are built in the sky next to it. Each player gets
  * their own slot, so players' boards never overlap.
@@ -58,6 +61,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Layout, relative to the hub's origin (the floor cell in the middle). North is -z:
  *   room: x -6..6, z -4..4, floor y -1, ceiling y 5
  *   Classic pedestal at (-3, 0, -2), First Person pedestal at (3, 0, -2), signs on the north wall
+ *   EXIT sign on the south wall at (0, 2, 3)
  *   arrival spot at (0, 0, 2), facing north
  */
 public final class Hub {
@@ -83,6 +87,7 @@ public final class Hub {
 	private static final BlockPos CLASSIC_PEDESTAL = new BlockPos(-3, 0, -2);
 	private static final BlockPos FIRST_PERSON_PEDESTAL = new BlockPos(3, 0, -2);
 	private static final BlockPos ARRIVAL = new BlockPos(0, 0, 2);
+	private static final BlockPos EXIT_SIGN = new BlockPos(0, 2, HALF_D - 1);
 
 	/** Board slots: a 4-wide grid of 48x48 plots, starting 32 blocks east and south of the hub. */
 	private static final int SLOT_SPACING = 48;
@@ -93,6 +98,13 @@ public final class Hub {
 
 	public static void init() {
 		UseBlockCallback.EVENT.register(Hub::onUseBlock);
+		// Hub and board blocks can only be broken in Creative.
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, blockEntity) -> {
+			if (player.isCreative() || !(level instanceof ServerLevel serverLevel)) {
+				return true;
+			}
+			return !contains(serverLevel, pos) && Boards.findAt(serverLevel, pos) == null;
+		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerPlayer player = handler.getPlayer();
 			if (get(server) != null && player.getAttached(PlayerData.CURRENT_BOARD) == null) {
@@ -139,7 +151,7 @@ public final class Hub {
 				for (int y = 0; y < HEIGHT; y++) {
 					BlockState wall = corner ? lantern : bricks;
 					// windows in the south wall
-					if (z == HALF_D && !corner && Math.abs(x) <= 4 && y >= 1 && y <= 3) {
+					if (z == HALF_D && !corner && Math.abs(x) <= 4 && x != 0 && y >= 1 && y <= 3) {
 						wall = glass;
 					}
 					level.setBlock(o.offset(x, y, z), wall, UPDATE_ALL);
@@ -156,6 +168,7 @@ public final class Hub {
 		sign(level, wallSigns.offset(0, 3, 0), "ICE PUZZLE", "", "Pick a campaign", "");
 		sign(level, wallSigns.offset(CLASSIC_PEDESTAL.getX(), 2, 0), "CLASSIC", "Steer Dana", "", "Right-click");
 		sign(level, wallSigns.offset(FIRST_PERSON_PEDESTAL.getX(), 2, 0), "FIRST PERSON", "You + the wand", "", "Right-click");
+		sign(level, o.offset(EXIT_SIGN), Direction.NORTH, "EXIT", "", "Right-click", "or press X");
 
 		int nextSlot = old != null ? old.nextSlot() : 0;
 		server.overworld().setAttached(HUB, new HubData(level.dimension(), o.immutable(), nextSlot));
@@ -174,10 +187,51 @@ public final class Hub {
 		if (player.getAttached(PlayerData.CURRENT_BOARD) != null) {
 			Boards.exit(player);
 		}
+		if (!isInHub(player)) {
+			player.setAttached(PlayerData.HUB_RETURN, new PlayerData.ReturnPoint(
+					player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
+		}
 		BlockPos p = hub.origin().offset(ARRIVAL);
 		player.teleportTo(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, Set.of(), 180.0F, 0.0F, true);
 		player.resetFallDistance();
 		return true;
+	}
+
+	/** Leave the hub: back to where the player was before. Returns false if they're not in the hub. */
+	public static boolean leave(ServerPlayer player) {
+		if (!isInHub(player)) {
+			return false;
+		}
+		MinecraftServer server = player.level().getServer();
+		HubData hub = get(server);
+		PlayerData.ReturnPoint back = player.removeAttached(PlayerData.HUB_RETURN);
+		ServerLevel level = back == null ? null : server.getLevel(back.dimension());
+		if (back != null && level != null) {
+			player.teleportTo(level, back.pos().x, back.pos().y, back.pos().z, Set.of(), back.yaw(), back.pitch(), true);
+		} else {
+			// No saved spot (e.g. the hub was built around you): the ground just south of the hub.
+			ServerLevel hubLevel = server.getLevel(hub.dimension());
+			int x = hub.origin().getX();
+			int z = hub.origin().getZ() + HALF_D + 6;
+			int y = hubLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			player.teleportTo(hubLevel, x + 0.5, y, z + 0.5, Set.of(), 0.0F, 0.0F, true);
+		}
+		player.resetFallDistance();
+		return true;
+	}
+
+	public static boolean isInHub(ServerPlayer player) {
+		return contains(player.level(), player.blockPosition());
+	}
+
+	/** Is this position inside the hub room (walls included)? */
+	public static boolean contains(ServerLevel level, BlockPos pos) {
+		HubData hub = get(level.getServer());
+		if (hub == null || level.dimension() != hub.dimension()) {
+			return false;
+		}
+		BlockPos r = pos.subtract(hub.origin());
+		return Math.abs(r.getX()) <= HALF_W && Math.abs(r.getZ()) <= HALF_D && r.getY() >= -1 && r.getY() <= HEIGHT;
 	}
 
 	/** Where this player's boards go: their own slot beside the hub, high up. Null if there is no hub. */
@@ -218,6 +272,12 @@ public final class Hub {
 			campaign = Campaign.CLASSIC;
 		} else if (rel.equals(FIRST_PERSON_PEDESTAL) || rel.equals(signRow.offset(FIRST_PERSON_PEDESTAL.getX(), 0, 0))) {
 			campaign = Campaign.FIRST_PERSON;
+		}
+		if (rel.equals(EXIT_SIGN)) {
+			if (hand == InteractionHand.MAIN_HAND) {
+				leave(serverPlayer);
+			}
+			return InteractionResult.SUCCESS;
 		}
 		if (campaign == null) {
 			return InteractionResult.PASS;
@@ -323,7 +383,11 @@ public final class Hub {
 	// --- Helpers --------------------------------------------------------------
 
 	private static void sign(ServerLevel level, BlockPos pos, String l1, String l2, String l3, String l4) {
-		BlockState state = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH);
+		sign(level, pos, Direction.SOUTH, l1, l2, l3, l4);
+	}
+
+	private static void sign(ServerLevel level, BlockPos pos, Direction facing, String l1, String l2, String l3, String l4) {
+		BlockState state = Blocks.SPRUCE_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, facing);
 		level.setBlock(pos, state, UPDATE_ALL);
 		if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
 			List<Component> lines = List.of(

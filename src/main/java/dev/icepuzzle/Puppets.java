@@ -75,6 +75,12 @@ public final class Puppets {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> SESSIONS.clear());
 	}
 
+	/** Dana's cell, or null if the player isn't in puppet mode. */
+	public static BlockPos danaCell(ServerPlayer player) {
+		Session s = SESSIONS.get(player.getUUID());
+		return s == null ? null : s.dana.blockPosition();
+	}
+
 	public static boolean inSession(ServerPlayer player) {
 		return SESSIONS.containsKey(player.getUUID());
 	}

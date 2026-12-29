@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "icepuzzle-test",
+	"version": "1.0.0",
+	"name": "Ice Puzzle tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-client-gametest": [
+			"dev.icepuzzle.test.IcePuzzleClientGameTest"
+		]
+	},
+	"depends": {
+		"icepuzzle": "*"
+	}
+}

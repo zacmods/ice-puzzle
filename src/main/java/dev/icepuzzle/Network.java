@@ -76,7 +76,12 @@ public final class Network {
 			ServerPlayer player = context.player();
 			switch (payload.action()) {
 				case Action.RESET -> Boards.rebuild(player);
-				case Action.EXIT -> Boards.exit(player);
+				case Action.EXIT -> {
+					// X backs out one step: board -> where you started it; hub -> where you were before.
+					if (!Boards.exit(player)) {
+						Hub.leave(player);
+					}
+				}
 				case Action.NEXT -> Boards.nextIfCleared(player);
 				default -> { }
 			}
