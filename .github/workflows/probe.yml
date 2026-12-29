@@ -1,0 +1,19 @@
+name: API probe
+on: push
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/api-probe'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew compileJava -q || true
+      - name: Probe
+        shell: bash {0}
+        run: |
+          G=$(find ~/.gradle -name "fabric-client-gametest-api-v1*.jar" | grep -v sources | head -1); echo "G=$G"
+          for c in $(unzip -l "$G" | grep -oE "net/fabricmc/fabric/api/client/gametest/v1/[A-Za-z/]*\.class" | sed 's/.class//; s#/#.#g'); do echo "=== $c"; javap -cp "$G" "$c" | grep -v "^Compiled\|^}" ; done
+          J=/home/runner/.gradle/caches/fabric-loom/26.4.1/minecraft-merged.jar
+          javap -cp "$J" net.minecraft.client.KeyMapping | grep -E "isDown|consumeClick|getDefaultKey|setDown|click\(|MAP|ALL"
