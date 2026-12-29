@@ -31,6 +31,22 @@ dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mods used when running the built jar in a production-like client (runProductionClientGameTest).
+	productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// The game tests packaged as their own mod jar, so they can run next to the real mod jar.
+tasks.register("gametestJar", Jar) {
+	archiveClassifier = "gametest"
+	from sourceSets.gametest.output
+}
+
+// Runs the client game tests against the built mod jar, the same way a player's launcher loads it.
+tasks.register("runProductionClientGameTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	jvmArgs.add("-Dfabric.client.gametest")
+	mods.from(tasks.named("gametestJar"))
+	useXVFB = true
 }
 
 processResources {
