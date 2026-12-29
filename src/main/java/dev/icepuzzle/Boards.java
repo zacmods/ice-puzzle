@@ -27,7 +27,11 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -43,7 +47,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * slot beside the hub if there is one (see Hub), otherwise above where the player
  * was standing. It's a vertical slice along the X axis (east = right),
  * viewed from the south (where the Classic camera sits):
- *   z-1: tinted glass (dark backdrop; glass is non-sticky so ice won't freeze to it)
+ *   z-2: obsidian (dark background)
+ *   z-1: tinted glass (glass is non-sticky, so ice won't freeze to the back wall)
  *   z  : the board
  *   z+1: barriers (invisible front wall)
  *
@@ -60,6 +65,8 @@ public final class Boards {
 	private static final BlockState FLAME = Blocks.SOUL_FIRE.defaultBlockState();
 	private static final BlockState FRONT = Blocks.BARRIER.defaultBlockState();
 	private static final BlockState BACK = Blocks.TINTED_GLASS.defaultBlockState();
+	/** Solid dark layer behind the glass, so the board reads against a dark background, not the sky. */
+	private static final BlockState BACKDROP = Blocks.OBSIDIAN.defaultBlockState();
 	private static final BlockState AIR = Blocks.AIR.defaultBlockState();
 	private static final int UPDATE_CLIENTS = 2;
 	private static final int UPDATE_ALL = 3;
@@ -130,9 +137,7 @@ public final class Boards {
 							.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 							.then(Commands.argument("number", IntegerArgument.integer(1))
 									.executes(ctx -> boardCommand(ctx, IntegerArgument.getInteger(ctx, "number")))))
-					.then(Commands.literal("next")
-							.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
-							.executes(Boards::nextCommand))
+					.then(Commands.literal("next").executes(Boards::nextCommand))
 					.then(Commands.literal("hub")
 							.executes(Boards::hubCommand)
 							.then(Commands.literal("build")
@@ -257,18 +262,10 @@ public final class Boards {
 		return build(player, campaign, number) ? Command.SINGLE_SUCCESS : 0;
 	}
 
+	/** Same as the N key: the next board, once this one is cleared. */
 	private static int nextCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-		ServerPlayer player = ctx.getSource().getPlayerOrException();
-		PlayerData.CurrentBoard current = player.getAttached(PlayerData.CURRENT_BOARD);
-		if (current == null) {
-			return build(player, Campaign.CLASSIC, 1) ? Command.SINGLE_SUCCESS : 0;
-		}
-		Campaign campaign = current.campaignEnum();
-		if (current.number() >= count(campaign)) {
-			ctx.getSource().sendFailure(Component.literal("That was the last " + campaign.displayName + " board!"));
-			return 0;
-		}
-		return build(player, campaign, current.number() + 1) ? Command.SINGLE_SUCCESS : 0;
+		nextIfCleared(ctx.getSource().getPlayerOrException());
+		return Command.SINGLE_SUCCESS;
 	}
 
 	private static int hubCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -288,10 +285,11 @@ public final class Boards {
 		return Command.SINGLE_SUCCESS;
 	}
 
+	/** Same as the X key: off the board, or out of the hub. */
 	private static int exitCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
-		if (!exit(player)) {
-			ctx.getSource().sendFailure(Component.literal("You're not on a board."));
+		if (!exit(player) && !Hub.leave(player)) {
+			ctx.getSource().sendFailure(Component.literal("You're not on a board or in the hub."));
 			return 0;
 		}
 		return Command.SINGLE_SUCCESS;
@@ -353,7 +351,18 @@ public final class Boards {
 		if (player != null) {
 			PlayerData.markCleared(player, placed.campaign(), placed.number());
 		}
-		if (placed.number() < count(placed.campaign())) {
+		boolean more = placed.number() < count(placed.campaign());
+		if (player != null) {
+			// Clickable buttons in chat, so nobody depends on the keys.
+			MutableComponent line = Component.literal("Board " + placed.number() + " clear! ").withStyle(ChatFormatting.GREEN);
+			if (more) {
+				line.append(button("Next board", "/icepuzzle next", ChatFormatting.AQUA)).append(" ");
+			}
+			line.append(button("Play again", "/icepuzzle reset", ChatFormatting.YELLOW)).append(" ")
+					.append(button("Leave", "/icepuzzle exit", ChatFormatting.GRAY));
+			player.sendSystemMessage(line);
+		}
+		if (more) {
 			return Component.literal("Board " + placed.number() + " clear!  N: next board   X: leave");
 		}
 		return Component.literal("That's every " + placed.campaign().displayName + " board. Well done!  X: leave");
@@ -419,6 +428,7 @@ public final class Boards {
 				BlockPos cell = origin.offset(x, y, 0);
 				level.setBlock(cell.south(), FRONT, UPDATE_CLIENTS);
 				level.setBlock(cell.north(), BACK, UPDATE_CLIENTS);
+				level.setBlock(cell.north(2), BACKDROP, UPDATE_CLIENTS);
 				if (board.at(x, y) == '#') {
 					boolean underFlame = y + 1 < board.height() && board.at(x, y + 1) == 'F';
 					level.setBlock(cell, underFlame ? FLAME_BASE : WALL, UPDATE_CLIENTS);
@@ -446,6 +456,9 @@ public final class Boards {
 		player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false, true));
 		player.sendSystemMessage(Component.literal(campaign.displayName + " " + number + ": " + board.title()
 				+ (board.hint().isEmpty() ? "" : "\n" + board.hint())));
+		player.sendSystemMessage(Component.empty()
+				.append(button("Reset", "/icepuzzle reset", ChatFormatting.YELLOW)).append(" ")
+				.append(button("Leave", "/icepuzzle exit", ChatFormatting.GRAY)));
 
 		if (campaign.puppet) {
 			Puppets.start(player, level, anchor, origin, board.width(), board.height());
@@ -453,7 +466,7 @@ public final class Boards {
 			player.teleportTo(level, anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5,
 					Set.of(), player.getYRot(), player.getXRot(), true);
 			player.resetFallDistance();
-			player.sendSystemMessage(Component.literal("R: reset   X: leave"));
+			player.sendSystemMessage(Component.literal("Keys: R reset   X leave   N next (after clearing)"));
 		}
 		return true;
 	}
@@ -461,7 +474,7 @@ public final class Boards {
 	private static Placed placedAt(ServerLevel level, UUID owner, Board board, BlockPos anchor) {
 		int[] start = board.start();
 		BlockPos origin = anchor.offset(-start[0], -start[1], 0);
-		BlockPos min = origin.offset(0, 0, -1);
+		BlockPos min = origin.offset(0, 0, -2);
 		BlockPos max = origin.offset(board.width() - 1, board.height() - 1, 1);
 		return new Placed(level, owner, board, anchor.immutable(), origin, min, max);
 	}
@@ -481,6 +494,14 @@ public final class Boards {
 		Placed old = placedAt(level, player.getUUID(), board, current.anchor());
 		IceEngine.forget(level, old.min(), old.max());
 		fill(level, old.min(), old.max(), AIR);
+	}
+
+	/** A clickable [label] in chat that runs a command. */
+	static MutableComponent button(String label, String command, ChatFormatting color) {
+		return Component.literal("[" + label + "]").withStyle(style -> style
+				.withColor(color)
+				.withClickEvent(new ClickEvent.RunCommand(command))
+				.withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
 	}
 
 	private static void fill(ServerLevel level, BlockPos a, BlockPos b, BlockState state) {

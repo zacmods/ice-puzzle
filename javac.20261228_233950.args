@@ -1,0 +1,13 @@
+-d
+/tmp/jc
+-proc:none
+src/main/java/dev/icepuzzle/Boards.java
+src/main/java/dev/icepuzzle/Campaign.java
+src/main/java/dev/icepuzzle/Hub.java
+src/main/java/dev/icepuzzle/IceEngine.java
+src/main/java/dev/icepuzzle/IcePuzzle.java
+src/main/java/dev/icepuzzle/IceWandItem.java
+src/main/java/dev/icepuzzle/ModContent.java
+src/main/java/dev/icepuzzle/Network.java
+src/main/java/dev/icepuzzle/PlayerData.java
+src/main/java/dev/icepuzzle/Puppets.java

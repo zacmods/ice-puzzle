@@ -77,6 +77,12 @@ public class IcePuzzleClientGameTest implements FabricClientGameTest {
 			check(boardNumber(sp) == 2, "N goes to board 2 once board 1 is cleared (on board " + boardNumber(sp) + ")");
 			ctx.takeScreenshot("classic-board-2");
 
+			// /icepuzzle next typed by the player (what the chat buttons run), after clearing board 2.
+			sp.getServer().runOnServer(server -> PlayerData.markCleared(player(server), Campaign.CLASSIC, 2));
+			ctx.runOnClient(mc -> mc.player.connection.sendCommand("icepuzzle next"));
+			ctx.waitTicks(40);
+			check(boardNumber(sp) == 3, "/icepuzzle next works for players once cleared (on board " + boardNumber(sp) + ")");
+
 			// X (mod key): leave the board.
 			ctx.getInput().pressKey(IcePuzzleClient.EXIT);
 			ctx.waitTicks(20);

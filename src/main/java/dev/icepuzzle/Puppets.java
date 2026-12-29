@@ -106,8 +106,9 @@ public final class Puppets {
 
 		// Camera: south of the board, looking north, far enough back to see all of it.
 		double cx = origin.getX() + width / 2.0;
-		double cy = origin.getY() + height / 2.0 - EYE_OFFSET;
-		double distance = Math.max(height * 0.75, width * 0.46) + 2.5;
+		// The eye sits a little below the board's middle, so the board shows above the chat box.
+		double distance = (Math.max(height * 0.75, width * 0.46) + 2.5) * 1.1;
+		double cy = origin.getY() + height / 2.0 - distance * 0.2 - EYE_OFFSET;
 		double cz = origin.getZ() + 0.5 + distance;
 
 		ArmorStand camera = new ArmorStand(EntityTypes.ARMOR_STAND, level);
@@ -118,7 +119,9 @@ public final class Puppets {
 		camera.setPos(cx, cy, cz);
 		level.addFreshEntity(camera);
 
-		player.teleportTo(level, cx, cy, cz, Set.of(), 180.0F, 0.0F, true);
+		// Look slightly up at the board's middle.
+		float pitch = (float) -Math.toDegrees(Math.atan2(distance * 0.2, distance)) * 0.5F;
+		player.teleportTo(level, cx, cy, cz, Set.of(), 180.0F, pitch, true);
 		player.startRiding(camera, true, true);
 		player.resetFallDistance();
 
