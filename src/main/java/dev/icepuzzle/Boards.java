@@ -39,8 +39,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * Puzzle boards: loads both campaigns from src/main/resources/icepuzzle_boards/<campaign>/NN.txt,
  * builds them in the world, and keeps track of who is on which board.
  *
- * Each player has at most one board. It's built high up (SKY_Y) above where the
- * player was standing, as a vertical slice along the X axis (east = right),
+ * Each player has at most one board. It's built high up (SKY_Y), in the player's
+ * slot beside the hub if there is one (see Hub), otherwise above where the player
+ * was standing. It's a vertical slice along the X axis (east = right),
  * viewed from the south (where the Classic camera sits):
  *   z-1: tinted glass (dark backdrop; glass is non-sticky so ice won't freeze to it)
  *   z  : the board
@@ -132,6 +133,14 @@ public final class Boards {
 					.then(Commands.literal("next")
 							.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 							.executes(Boards::nextCommand))
+					.then(Commands.literal("hub")
+							.executes(Boards::hubCommand)
+							.then(Commands.literal("build")
+									.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+									.executes(ctx -> {
+										Hub.build(ctx.getSource().getPlayerOrException());
+										return Command.SINGLE_SUCCESS;
+									})))
 					.then(Commands.literal("reset").executes(Boards::resetCommand))
 					.then(Commands.literal("exit").executes(Boards::exitCommand)));
 		});
@@ -195,6 +204,15 @@ public final class Boards {
 		return BOARDS.get(campaign).size();
 	}
 
+	public static Board get(Campaign campaign, int number) {
+		return BOARDS.get(campaign).get(number - 1);
+	}
+
+	/** Start a board (from the hub menu). */
+	public static boolean play(ServerPlayer player, Campaign campaign, int number) {
+		return build(player, campaign, number);
+	}
+
 	/** The built board that contains this position, or null. */
 	public static Placed findAt(ServerLevel level, BlockPos pos) {
 		for (Placed p : ACTIVE.values()) {
@@ -253,6 +271,14 @@ public final class Boards {
 		return build(player, campaign, current.number() + 1) ? Command.SINGLE_SUCCESS : 0;
 	}
 
+	private static int hubCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		if (!Hub.visit(ctx.getSource().getPlayerOrException())) {
+			ctx.getSource().sendFailure(Component.literal("There's no hub yet. An op can build one with /icepuzzle hub build."));
+			return 0;
+		}
+		return Command.SINGLE_SUCCESS;
+	}
+
 	private static int resetCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
 		if (!rebuild(player)) {
@@ -305,6 +331,22 @@ public final class Boards {
 		return true;
 	}
 
+	/** The Next key: go on to the next board, but only once the current one is cleared. */
+	public static void nextIfCleared(ServerPlayer player) {
+		PlayerData.CurrentBoard current = player.getAttached(PlayerData.CURRENT_BOARD);
+		if (current == null) {
+			return;
+		}
+		Campaign campaign = current.campaignEnum();
+		if (!PlayerData.hasCleared(player, campaign, current.number())) {
+			player.sendOverlayMessage(Component.literal("Put out every flame first!"));
+		} else if (current.number() >= count(campaign)) {
+			player.sendOverlayMessage(Component.literal("That was the last " + campaign.displayName + " board!"));
+		} else {
+			build(player, campaign, current.number() + 1);
+		}
+	}
+
 	/** Called by the engine when the last flame on a board goes out. Returns the message to show. */
 	public static Component onCleared(Placed placed) {
 		ServerPlayer player = placed.level().getServer().getPlayerList().getPlayer(placed.owner());
@@ -312,9 +354,9 @@ public final class Boards {
 			PlayerData.markCleared(player, placed.campaign(), placed.number());
 		}
 		if (placed.number() < count(placed.campaign())) {
-			return Component.literal("Board " + placed.number() + " clear! Next: /icepuzzle next");
+			return Component.literal("Board " + placed.number() + " clear!  N: next board   X: leave");
 		}
-		return Component.literal("That's every " + placed.campaign().displayName + " board. Well done!");
+		return Component.literal("That's every " + placed.campaign().displayName + " board. Well done!  X: leave");
 	}
 
 	private static void parkForLogout(ServerPlayer player) {
@@ -360,7 +402,8 @@ public final class Boards {
 			clearCurrent(player, current);
 		} else {
 			level = player.level();
-			anchor = new BlockPos(player.getBlockX(), SKY_Y, player.getBlockZ());
+			BlockPos slot = Hub.boardAnchor(player);
+			anchor = slot != null ? slot : new BlockPos(player.getBlockX(), SKY_Y, player.getBlockZ());
 			player.setAttached(PlayerData.RETURN_POINT, new PlayerData.ReturnPoint(
 					level.dimension(), player.position(), player.getYRot(), player.getXRot()));
 		}
@@ -410,7 +453,7 @@ public final class Boards {
 			player.teleportTo(level, anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5,
 					Set.of(), player.getYRot(), player.getXRot(), true);
 			player.resetFallDistance();
-			player.sendSystemMessage(Component.literal("R: reset   X: exit"));
+			player.sendSystemMessage(Component.literal("R: reset   X: leave"));
 		}
 		return true;
 	}

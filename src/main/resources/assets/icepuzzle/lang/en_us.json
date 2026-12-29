@@ -7,5 +7,6 @@
   "key.icepuzzle.right": "Dana: walk right",
   "key.icepuzzle.cast": "Dana: cast ice",
   "key.icepuzzle.reset": "Reset board",
-  "key.icepuzzle.exit": "Exit board"
+  "key.icepuzzle.exit": "Exit board",
+  "key.icepuzzle.next": "Next board (after clearing)"
 }

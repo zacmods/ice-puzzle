@@ -27,12 +27,14 @@ public class IcePuzzleClient implements ClientModInitializer {
 	private static final int KEY_RIGHT_SHIFT = 344;
 	private static final int KEY_R = 82;
 	private static final int KEY_X = 88;
+	private static final int KEY_N = 78;
 
 	private static final KeyMapping LEFT = key("left", KEY_LEFT_ARROW);
 	private static final KeyMapping RIGHT = key("right", KEY_RIGHT_ARROW);
 	private static final KeyMapping CAST = key("cast", KEY_RIGHT_SHIFT);
 	private static final KeyMapping RESET = key("reset", KEY_R);
 	private static final KeyMapping EXIT = key("exit", KEY_X);
+	private static final KeyMapping NEXT = key("next", KEY_N);
 
 	private Network.HeldKeys lastSent = Network.HeldKeys.NONE;
 
@@ -63,6 +65,9 @@ public class IcePuzzleClient implements ClientModInitializer {
 		}
 		while (EXIT.consumeClick()) {
 			ClientPlayNetworking.send(new Network.Action(Network.Action.EXIT));
+		}
+		while (NEXT.consumeClick()) {
+			ClientPlayNetworking.send(new Network.Action(Network.Action.NEXT));
 		}
 	}
 }

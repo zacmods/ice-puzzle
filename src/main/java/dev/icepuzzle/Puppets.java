@@ -117,7 +117,7 @@ public final class Puppets {
 		player.resetFallDistance();
 
 		SESSIONS.put(player.getUUID(), new Session(level, dana, camera));
-		player.sendSystemMessage(Component.literal("Walk: A/D or \u2190/\u2192   Cast: Space or Right Shift   Reset: R   Exit: X"));
+		player.sendSystemMessage(Component.literal("Walk: A/D or \u2190/\u2192   Cast: Space or Right Shift   Reset: R   Leave: X"));
 	}
 
 	/** Remove Dana and the camera, and take the player out of the seat. Doesn't move the player. */

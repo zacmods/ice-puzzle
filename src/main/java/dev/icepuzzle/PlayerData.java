@@ -62,6 +62,12 @@ public final class PlayerData {
 			builder -> builder.persistent(Codec.STRING.listOf()).copyOnDeath()
 	);
 
+	/** The player's board slot next to the hub (so players' boards never overlap). */
+	public static final AttachmentType<Integer> SLOT = AttachmentRegistry.create(
+			IcePuzzle.id("slot"),
+			builder -> builder.persistent(Codec.INT).copyOnDeath()
+	);
+
 	public static void init() {
 		// Loading this class registers the attachment types.
 	}
@@ -69,6 +75,11 @@ public final class PlayerData {
 	public static boolean hasCleared(ServerPlayer player, Campaign campaign, int number) {
 		List<String> cleared = player.getAttached(CLEARED);
 		return cleared != null && cleared.contains(campaign.id + ":" + number);
+	}
+
+	/** Board 1 is always open; each cleared board opens the next one. */
+	public static boolean isUnlocked(ServerPlayer player, Campaign campaign, int number) {
+		return number <= 1 || hasCleared(player, campaign, number - 1) || hasCleared(player, campaign, number);
 	}
 
 	public static void markCleared(ServerPlayer player, Campaign campaign, int number) {

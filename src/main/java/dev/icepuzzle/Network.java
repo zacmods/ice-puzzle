@@ -42,6 +42,7 @@ public final class Network {
 	public record Action(int action) implements CustomPacketPayload {
 		public static final int RESET = 0;
 		public static final int EXIT = 1;
+		public static final int NEXT = 2;
 		public static final CustomPacketPayload.Type<Action> TYPE = new CustomPacketPayload.Type<>(IcePuzzle.id("action"));
 		public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.composite(
 				ByteBufCodecs.VAR_INT, Action::action,
@@ -76,6 +77,7 @@ public final class Network {
 			switch (payload.action()) {
 				case Action.RESET -> Boards.rebuild(player);
 				case Action.EXIT -> Boards.exit(player);
+				case Action.NEXT -> Boards.nextIfCleared(player);
 				default -> { }
 			}
 		});

@@ -44,7 +44,17 @@ There are two campaigns, each with its own boards:
 - **Classic**: closest to the original game. You watch the board from a fixed camera in front of it and steer **Dana** (an Allay) around the grid. Boards are flat and 2D.
 - **First Person**: you're on the board yourself with the Ice Wand. For now it uses the same 10 starter boards as Classic. Later these get replaced with boards built for first person, including 3D ones.
 
-Boards are built high in the sky (y=200) above where you're standing, so they don't damage terrain and the Classic camera has a clear view.
+Boards are built high in the sky (y=200), so they don't damage terrain and the Classic camera has a clear view. If there's a hub, each player's boards go in their own slot beside it.
+
+### The hub
+
+The hub is a small ice room where players pick boards, so nobody needs commands to play.
+
+- An op builds it once by standing where it should go and running `/icepuzzle hub build`. Running it again moves it.
+- Anyone can go there with `/icepuzzle hub`. Players without a board are reminded of this when they join.
+- Right-click the **Classic** pedestal (chiseled packed ice) or the **First Person** pedestal (lodestone), or the sign above either one, to open that campaign's board list.
+- Board 1 is always open, and clearing a board opens the next one. Cleared boards glow, and locked boards show as barriers.
+- When you clear a board, press **N** for the next one or **X** to go back to the hub.
 
 ### Controls
 
@@ -55,24 +65,27 @@ All of these can be rebound under **Options → Controls → Ice Puzzle**. The v
 | Walk left / right | A / D **or** ← / → | Classic |
 | Cast ice | Space **or** Right Shift | Classic (in First Person, right-click with the Ice Wand) |
 | Reset the board | R | both |
-| Exit the board | X | both |
+| Leave the board (back to the hub) | X | both |
+| Next board, once this one's cleared | N | both |
 
 In Classic, tap the other direction to turn in place. Walking into ice pushes it, and if it can't move Dana climbs onto it. Dana is one block tall, climbs one-block steps, and can fall any distance, like the original. Falling onto a flame restarts the board. Sneaking no longer drops you off the camera; X is the way out.
 
 ### Commands
 
-`play`, `board` and `next` need cheats/op for now. A hub to pick boards from is planned.
+Players only need `/icepuzzle hub`. Commands marked (op) are for testing and building.
 
-- `/icepuzzle play classic <n>` / `/icepuzzle play firstperson <n>` builds a board and puts you on it.
-- `/icepuzzle board <n>` builds board *n* of the campaign you're in.
-- `/icepuzzle next` builds the next board.
+- `/icepuzzle hub` takes you to the hub.
+- `/icepuzzle hub build` (op) builds or moves the hub.
+- `/icepuzzle play classic <n>` / `/icepuzzle play firstperson <n>` (op) builds any board, locked or not.
+- `/icepuzzle board <n>` (op) builds board *n* of the campaign you're in.
+- `/icepuzzle next` (op) builds the next board without clearing this one first.
 - `/icepuzzle reset` rebuilds the current board (same as R).
-- `/icepuzzle exit` removes the board and sends you back to where you were before your first board (same as X).
+- `/icepuzzle exit` removes the board and sends you back to where you started it, usually the hub (same as X).
 - `/icepuzzle list [classic|firstperson]` lists the boards, with a ✔ on the ones you've cleared.
 
 ### Saving
 
-Your current board, the spot to return to, and the boards you've cleared are saved with your player. If you quit in the middle of a board, it's rebuilt from the start when you come back, and X still takes you home.
+Your current board, the spot to return to, your board slot, and the boards you've cleared are saved with your player. The hub's location is saved with the world. If you quit in the middle of a board, it's rebuilt from the start when you come back, and X still takes you home.
 
 ### Making your own boards
 
@@ -120,13 +133,12 @@ Constants at the top of `IceEngine.java`: `STEP_TICKS` (slide speed), `PUSH_HOLD
 
 ## Status
 
-Builds against 26.4.1 in CI. The ice rules, first-person play, Classic (puppet) mode and the boards have been played. The new controls, exit and saving haven't been played yet.
+Builds against 26.4.1 in CI. The ice rules, first-person play, Classic (puppet) mode and the boards have been played. The controls, exit, saving and hub haven't been played yet.
 
 Rule choices where the original game's behavior was uncertain: frozen ice can't be pushed, falling ice doesn't catch on walls, and pushed ice stops sliding after it falls.
 
 ## Ideas for v2
 
 - Smooth sliding with block display entities, instead of moving one cell at a time
-- A hub for picking boards, so players don't need commands
 - First Person boards that use 3D
 - Fire pots, and other blocks from the original game
