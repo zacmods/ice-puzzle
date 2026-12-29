@@ -89,6 +89,17 @@ public class IcePuzzleClientGameTest implements FabricClientGameTest {
 			check(boardNumber(sp) == 0, "X leaves the board (on board " + boardNumber(sp) + ")");
 			check(!sp.getServer().computeOnServer(s -> Puppets.inSession(player(s))), "X ends puppet mode");
 
+			// --- A screenshot of every Classic board, for reviewing layouts and camera framing ---
+			int classicCount = sp.getServer().computeOnServer(s -> Boards.count(Campaign.CLASSIC));
+			for (int n = 1; n <= classicCount; n++) {
+				int board = n;
+				sp.getServer().runOnServer(server -> Boards.play(player(server), Campaign.CLASSIC, board));
+				ctx.waitTicks(30);
+				ctx.takeScreenshot("classic-%02d".formatted(board));
+			}
+			ctx.getInput().pressKey(IcePuzzleClient.EXIT);
+			ctx.waitTicks(20);
+
 			// --- Hub ---
 			sp.getServer().runOnServer(server -> Hub.build(player(server)));
 			ctx.waitTicks(40);

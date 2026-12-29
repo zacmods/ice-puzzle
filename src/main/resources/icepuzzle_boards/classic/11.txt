@@ -1,0 +1,13 @@
+title: Let It Drop
+hint: A bridge only hangs while it touches a wall. Cut it, and everything past the cut falls.
+par: 6
+##################
+#................#
+#................#
+#.P..............#
+####.......######
+####.......######
+####.......######
+####.F.....######
+####.#.....######
+##################

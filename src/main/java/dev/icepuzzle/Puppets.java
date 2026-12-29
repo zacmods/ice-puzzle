@@ -57,6 +57,7 @@ public final class Puppets {
 		int moveCooldown;
 		int fallCooldown;
 		boolean prevCast = true; // ignore a cast key that's already held when we start
+		int moves; // steps, pushes, climbs and casts so far (turning is free), compared with par
 		int remountNotices;
 
 		Session(ServerLevel level, Allay dana, ArmorStand camera) {
@@ -203,7 +204,9 @@ public final class Puppets {
 
 		// Cast (once per press)
 		if (cast && !s.prevCast) {
-			IceEngine.castWand(level, cell, s.facing);
+			if (IceEngine.castWand(level, cell, s.facing)) {
+				countMove(player, s);
+			}
 		}
 		s.prevCast = cast;
 
@@ -224,29 +227,46 @@ public final class Puppets {
 		if (s.moveCooldown > 0) {
 			return;
 		}
-		step(s, cell, dir);
+		if (step(s, cell, dir)) {
+			countMove(player, s);
+		}
 		s.moveCooldown = STEP_TICKS;
 	}
 
-	private static void step(Session s, BlockPos cell, Direction dir) {
+	/** One step in a direction. Returns true if anything happened (a move that counts). */
+	private static boolean step(Session s, BlockPos cell, Direction dir) {
 		ServerLevel level = s.level;
 		BlockPos target = cell.relative(dir);
 		BlockState ahead = level.getBlockState(target);
 
 		if (ahead.is(ModContent.MAGIC_ICE) && IceEngine.push(level, target, dir)) {
-			return; // Dana stays put while the ice slides
+			return true; // Dana stays put while the ice slides
 		}
 		if (ahead.isAir()) {
 			moveDana(s, target);
-			return;
+			return true;
 		}
 		if (IceEngine.isFlame(ahead)) {
-			return; // never walk into fire
+			return false; // never walk into fire
 		}
 		// Climb a one-block step (wall, or ice that won't move).
 		if (level.getBlockState(cell.above()).isAir() && level.getBlockState(target.above()).isAir()) {
 			moveDana(s, target.above());
+			return true;
 		}
+		return false;
+	}
+
+	private static void countMove(ServerPlayer player, Session s) {
+		s.moves++;
+		int par = Boards.currentPar(player);
+		player.sendOverlayMessage(Component.literal("Moves: " + s.moves + (par > 0 ? "   Par: " + par : "")));
+	}
+
+	/** Moves made on the current board so far (Classic only). */
+	public static int moves(ServerPlayer player) {
+		Session s = SESSIONS.get(player.getUUID());
+		return s == null ? 0 : s.moves;
 	}
 
 	private static void moveDana(Session s, BlockPos pos) {

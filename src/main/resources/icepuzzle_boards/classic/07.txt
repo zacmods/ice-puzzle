@@ -1,10 +1,9 @@
-title: Stairway
-hint: Ice makes a good step. Push it where you need to climb.
-##################
-#................#
-#................#
-#................#
-#.............I.F#
-#...........#####
-#.P.I..I....#####
-##################
+title: Loose Ends
+hint: Ice made next to loose ice is loose too. Two flames, one block: make another.
+par: 7
+################
+#..............#
+#..............#
+#......P.......#
+#F.....I......F#
+################

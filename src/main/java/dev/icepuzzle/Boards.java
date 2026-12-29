@@ -72,8 +72,14 @@ public final class Boards {
 	private static final int UPDATE_ALL = 3;
 	private static final int NIGHT_VISION_TICKS = 20 * 60 * 60;
 
-	/** A board definition. rows.get(0) is the top row. */
-	public record Board(Campaign campaign, int number, String title, String hint, List<String> rows) {
+	/** Boards are grouped in chapters of this many (one row of the hub menu each). */
+	public static final int PER_CHAPTER = 9;
+
+	/** A board definition. rows.get(0) is the top row. par is the fewest moves (0 if unknown). */
+	public record Board(Campaign campaign, int number, String title, String hint, int par, List<String> rows) {
+		public int chapter() { return (number - 1) / PER_CHAPTER + 1; }
+		/** "2-5" for chapter 2, board 5. */
+		public String label() { return chapter() + "-" + ((number - 1) % PER_CHAPTER + 1); }
 		int height() { return rows.size(); }
 		int width() { return rows.stream().mapToInt(String::length).max().orElse(0); }
 		char at(int x, int y) { // y = 0 is the bottom row
@@ -107,6 +113,8 @@ public final class Boards {
 	}
 
 	private static final Map<Campaign, List<Board>> BOARDS = new EnumMap<>(Campaign.class);
+	/** Chapter names from icepuzzle_boards/<campaign>/chapters.txt ("1: First Frost"). */
+	private static final Map<Campaign, Map<Integer, String>> CHAPTERS = new EnumMap<>(Campaign.class);
 	/** Boards built in the world right now, by owner. */
 	private static final Map<UUID, Placed> ACTIVE = new HashMap<>();
 
@@ -115,6 +123,7 @@ public final class Boards {
 	public static void init() {
 		for (Campaign c : Campaign.values()) {
 			BOARDS.put(c, loadCampaign(c));
+			CHAPTERS.put(c, loadChapters(c));
 			IcePuzzle.LOGGER.info("Loaded {} {} boards", BOARDS.get(c).size(), c.id);
 		}
 
@@ -179,6 +188,38 @@ public final class Boards {
 		return boards;
 	}
 
+	private static Map<Integer, String> loadChapters(Campaign campaign) {
+		Map<Integer, String> names = new HashMap<>();
+		String path = "/icepuzzle_boards/%s/chapters.txt".formatted(campaign.id);
+		try (InputStream in = Boards.class.getResourceAsStream(path)) {
+			if (in != null) {
+				BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+				for (String line; (line = reader.readLine()) != null; ) {
+					int colon = line.indexOf(':');
+					if (colon > 0) {
+						names.put(Integer.parseInt(line.substring(0, colon).trim()), line.substring(colon + 1).trim());
+					}
+				}
+			}
+		} catch (IOException | NumberFormatException e) {
+			IcePuzzle.LOGGER.error("Couldn't read {}", path, e);
+		}
+		return names;
+	}
+
+	public static String chapterName(Campaign campaign, int chapter) {
+		return CHAPTERS.get(campaign).getOrDefault(chapter, "Chapter " + chapter);
+	}
+
+	/** Par of the player's current board, or 0. */
+	public static int currentPar(ServerPlayer player) {
+		PlayerData.CurrentBoard current = player.getAttached(PlayerData.CURRENT_BOARD);
+		if (current == null || current.number() < 1 || current.number() > count(current.campaignEnum())) {
+			return 0;
+		}
+		return get(current.campaignEnum(), current.number()).par();
+	}
+
 	private static Board load(Campaign campaign, int n) {
 		String path = "/icepuzzle_boards/%s/%02d.txt".formatted(campaign.id, n);
 		try (InputStream in = Boards.class.getResourceAsStream(path)) {
@@ -187,6 +228,7 @@ public final class Boards {
 			}
 			String title = "Board " + n;
 			String hint = "";
+			int par = 0;
 			List<String> rows = new ArrayList<>();
 			BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
 			for (String line; (line = reader.readLine()) != null; ) {
@@ -194,11 +236,13 @@ public final class Boards {
 					title = line.substring(6).trim();
 				} else if (line.startsWith("hint:")) {
 					hint = line.substring(5).trim();
+				} else if (line.startsWith("par:")) {
+					par = Integer.parseInt(line.substring(4).trim());
 				} else if (!line.isBlank()) {
 					rows.add(line.stripTrailing());
 				}
 			}
-			return new Board(campaign, n, title, hint, rows);
+			return new Board(campaign, n, title, hint, par, rows);
 		} catch (IOException e) {
 			IcePuzzle.LOGGER.error("Couldn't read board {}", path, e);
 			return null;
@@ -348,13 +392,22 @@ public final class Boards {
 	/** Called by the engine when the last flame on a board goes out. Returns the message to show. */
 	public static Component onCleared(Placed placed) {
 		ServerPlayer player = placed.level().getServer().getPlayerList().getPlayer(placed.owner());
+		boolean more = placed.number() < count(placed.campaign());
+		String result = "";
 		if (player != null) {
 			PlayerData.markCleared(player, placed.campaign(), placed.number());
-		}
-		boolean more = placed.number() < count(placed.campaign());
-		if (player != null) {
+			int par = placed.board().par();
+			if (placed.campaign().puppet && par > 0) {
+				int moves = Puppets.moves(player);
+				int previous = PlayerData.recordMoves(player, placed.campaign(), placed.number(), moves);
+				result = "in " + moves + " moves (par " + par + ")"
+						+ (moves <= par ? " \u2605" : "")
+						+ (previous > 0 && moves < previous ? " New best!" : "") + " ";
+			}
+
 			// Clickable buttons in chat, so nobody depends on the keys.
-			MutableComponent line = Component.literal("Board " + placed.number() + " clear! ").withStyle(ChatFormatting.GREEN);
+			MutableComponent line = Component.literal("Board " + placed.board().label() + " clear " + result)
+					.withStyle(ChatFormatting.GREEN);
 			if (more) {
 				line.append(button("Next board", "/icepuzzle next", ChatFormatting.AQUA)).append(" ");
 			}
@@ -363,7 +416,7 @@ public final class Boards {
 			player.sendSystemMessage(line);
 		}
 		if (more) {
-			return Component.literal("Board " + placed.number() + " clear!  N: next board   X: leave");
+			return Component.literal("Board " + placed.board().label() + " clear " + result + "  N: next   X: leave");
 		}
 		return Component.literal("That's every " + placed.campaign().displayName + " board. Well done!  X: leave");
 	}
@@ -454,7 +507,8 @@ public final class Boards {
 				new PlayerData.CurrentBoard(campaign.id, number, level.dimension(), anchor.immutable()));
 
 		player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false, true));
-		player.sendSystemMessage(Component.literal(campaign.displayName + " " + number + ": " + board.title()
+		player.sendSystemMessage(Component.literal(campaign.displayName + " " + board.label() + ": " + board.title()
+				+ (campaign.puppet && board.par() > 0 ? "   (par " + board.par() + ")" : "")
 				+ (board.hint().isEmpty() ? "" : "\n" + board.hint())));
 		player.sendSystemMessage(Component.empty()
 				.append(button("Reset", "/icepuzzle reset", ChatFormatting.YELLOW)).append(" ")

@@ -1,12 +1,10 @@
-title: Let It Drop
-hint: Take away the ice a bridge hangs from, and the rest falls.
-##############
-#............#
-#............#
-#............#
-#.P..........#
-#####......###
-#####......###
-#####......###
-#####...F..###
-##############
+title: Stepping Stone
+hint: Dana can't climb two blocks. Push ice where you need a step.
+par: 10
+################
+#..............#
+#..............#
+#..........I.F.#
+#.........######
+#.P..I....######
+################

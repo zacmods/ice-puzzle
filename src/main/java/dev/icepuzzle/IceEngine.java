@@ -141,24 +141,29 @@ public final class IceEngine {
 		castWand(level, player.blockPosition(), player.getDirection());
 	}
 
+	/* The puppet version below returns whether the cast did anything (for move counting). */
+
 	/** Toggle ice one cell forward (facing) and one down from feet. Used by players and by Dana. */
-	public static void castWand(ServerLevel level, BlockPos feet, Direction facing) {
+	public static boolean castWand(ServerLevel level, BlockPos feet, Direction facing) {
 		LevelState st = state(level);
 		BlockPos target = feet.relative(facing).below();
 		BlockState current = level.getBlockState(target);
 
 		if (current.is(ModContent.MAGIC_ICE)) {
 			if (st.moving.containsKey(target)) {
-				return; // can't grab ice that's in motion
+				return false; // can't grab ice that's in motion
 			}
 			level.setBlock(target, Blocks.AIR.defaultBlockState(), UPDATE_ALL);
 			level.levelEvent(LEVEL_EVENT_BLOCK_BREAK, target, Block.getId(current));
 			markNeighbors(st, target);
+			return true;
 		} else if (current.isAir() && !occupied(level, target)) {
 			level.setBlock(target, ModContent.MAGIC_ICE.defaultBlockState(), UPDATE_ALL);
 			blockSound(level, target, SoundEvents.GLASS.placeSound(), 1.0F, 1.6F);
 			st.dirty.add(target); // falls unless it's frozen to a wall
+			return true;
 		}
+		return false;
 	}
 
 	/** Start ice sliding in a direction. Returns true if anything happened. */

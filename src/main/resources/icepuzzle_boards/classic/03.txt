@@ -1,8 +1,11 @@
-title: Thaw
-hint: Ice touching a wall is frozen and won't budge. Remove what it's holding on to.
+title: Down the Well
+hint: Ice with nothing under it falls.
+par: 3
 ##############
 #............#
 #............#
-#............#
-#.P#II.....F.#
+#.P..I.......#
+########.#####
+########.#####
+########F#####
 ##############

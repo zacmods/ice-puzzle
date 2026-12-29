@@ -41,7 +41,7 @@ Each step (every 2 ticks), moving ice is updated bottom-up in a fixed order, so 
 
 There are two campaigns, each with its own boards:
 
-- **Classic**: closest to the original game. You watch the board from a fixed camera in front of it and steer **Dana** (an Allay) around the grid. Boards are flat and 2D.
+- **Classic**: closest to the original game. You watch the board from a fixed camera in front of it and steer **Dana** (an Allay) around the grid. Boards are flat and 2D. 27 boards in three chapters of 9: **First Frost** (the basics), **Bridges**, and **One-Way Doors**.
 - **First Person**: you're on the board yourself with the Ice Wand. For now it uses the same 10 starter boards as Classic. Later these get replaced with boards built for first person, including 3D ones.
 
 Boards are built high in the sky (y=200), so they don't damage terrain and the Classic camera has a clear view. If there's a hub, each player's boards go in their own slot beside it.
@@ -53,7 +53,9 @@ The hub is a small ice room where players pick boards, so nobody needs commands 
 - An op builds it once by standing where it should go and running `/icepuzzle hub build`. Running it again moves it.
 - Anyone can go there with `/icepuzzle hub`. Players without a board are reminded of this when they join.
 - Right-click the **Classic** pedestal (chiseled packed ice) or the **First Person** pedestal (lodestone), or the sign above either one, to open that campaign's board list.
-- Board 1 is always open, and clearing a board opens the next one. Cleared boards glow, and locked boards show as barriers.
+- Board 1 is always open, and clearing a board opens the next one. Locked boards show as barriers.
+- Each row of the Classic menu is one chapter, and boards are labelled like `2-5` (chapter 2, board 5).
+- Every Classic board has a **par**: the fewest moves it can be done in. Steps, pushes, climbs and casts each count as one move; turning is free. Clear a board in par or fewer and you earn a **★**. The action bar counts your moves as you play, and the menu shows your best and your stars.
 - When you clear a board, press **N** for the next one or **X** to go back to the hub, or click **[Next board] [Play again] [Leave]** in chat.
 - To leave the hub, right-click the **EXIT** sign by the windows or press **X**. You go back to where you were before you came.
 - Hub and board blocks can only be broken in Creative.
@@ -91,6 +93,8 @@ Your current board, the spot to return to, your board slot, and the boards you'v
 
 ### Making your own boards
 
+Each campaign folder has a `chapters.txt` naming its chapters (`1: First Frost`). Every 9 boards make a chapter.
+
 Boards are text files in `src/main/resources/icepuzzle_boards/<campaign>/` (`classic` or `firstperson`), named `01.txt`, `02.txt` and so on:
 
 ```
@@ -103,6 +107,7 @@ hint: Walk into the ice to push it.
 ```
 
 `#` wall, `.` air, `I` Magic Ice, `F` flame (needs a wall under it), `P` where the player starts.
+An optional `par: N` line sets the board's par. `python3 tools/boardsim.py classic --write-par` fills it in from the solver.
 Leave at least 2 cells of headroom wherever the player walks, and 3 where they need to step up.
 
 `tools/boardsim.py` is a copy of the engine's rules with a solver. It proves a board can be solved and prints the shortest solution:
@@ -115,6 +120,14 @@ python3 tools/boardsim.py --leaps            # First Person: also allow gap jump
 ```
 
 Classic boards are checked with Dana's rules and First Person boards with the player's rules.
+
+`tools/design.py` is for designing Classic boards. It draws the shortest solution step by step, counts its walks, pushes, climbs and casts, and checks whether the board could be solved **without** the wand or without pushing. That way a board meant to teach a mechanic really needs it.
+
+```
+python3 tools/design.py classic 22     # one board, solution drawn out
+python3 tools/design.py classic        # summary of every board
+python3 tools/design.py draft.txt      # a draft file anywhere
+```
 
 With the player's rules, the solver can walk, step up one block, fall at most 3 blocks (more would cause fall damage), use the wand, and push.
 With `--leaps` it can also jump gaps, which real players can do. The solver is 2D, so 3D First Person boards will need it extended.

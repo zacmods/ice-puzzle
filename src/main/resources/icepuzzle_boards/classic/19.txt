@@ -1,0 +1,11 @@
+title: Pack Your Bags
+hint: Dana can't climb back up two blocks. Take what you need down with you.
+par: 10
+##################
+#................#
+#................#
+#.P..I...........#
+#########........#
+#................#
+#...........F....#
+##################

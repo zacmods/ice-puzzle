@@ -1,0 +1,11 @@
+title: Valley
+hint: You could go down there. Or you could bring the bridge down instead.
+par: 18
+##################
+#................#
+#................#
+#.P..I......I..F.#
+######.....#######
+######.....#######
+######...F.#######
+##################

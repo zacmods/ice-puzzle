@@ -1,5 +1,6 @@
 package dev.icepuzzle;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -297,27 +298,57 @@ public final class Hub {
 		}
 		player.openMenu(new SimpleMenuProvider(
 				(id, inventory, p) -> new BoardMenu(id, inventory, items, rows, campaign, player),
-				Component.literal(campaign.displayName + " boards")));
+				Component.literal(campaign.displayName + " boards" + starSummary(player, campaign))));
+	}
+
+	private static String starSummary(ServerPlayer player, Campaign campaign) {
+		if (!campaign.puppet) {
+			return "";
+		}
+		int stars = 0;
+		int total = 0;
+		for (int n = 1; n <= Boards.count(campaign); n++) {
+			int par = Boards.get(campaign, n).par();
+			if (par > 0) {
+				total++;
+				int best = PlayerData.best(player, campaign, n);
+				if (best > 0 && best <= par) {
+					stars++;
+				}
+			}
+		}
+		return total == 0 ? "" : "   \u2605 " + stars + "/" + total;
 	}
 
 	private static ItemStack boardItem(ServerPlayer player, Campaign campaign, int n) {
 		Boards.Board board = Boards.get(campaign, n);
 		boolean cleared = PlayerData.hasCleared(player, campaign, n);
 		boolean unlocked = PlayerData.isUnlocked(player, campaign, n);
+		int best = PlayerData.best(player, campaign, n);
+		boolean showPar = campaign.puppet && board.par() > 0;
+		boolean star = showPar && best > 0 && best <= board.par();
 
-		ItemStack stack = new ItemStack(cleared ? Items.BLUE_ICE : unlocked ? Items.ICE : Items.BARRIER);
-		stack.set(DataComponents.CUSTOM_NAME, Component.literal(n + ". " + board.title())
+		ItemStack stack = new ItemStack(star ? Items.BLUE_ICE : cleared ? Items.PACKED_ICE : unlocked ? Items.ICE : Items.BARRIER);
+		stack.set(DataComponents.CUSTOM_NAME, Component.literal(board.label() + "  " + board.title() + (star ? "  \u2605" : ""))
 				.withStyle(unlocked ? ChatFormatting.AQUA : ChatFormatting.GRAY));
-		Component status = cleared
+
+		List<Component> lore = new ArrayList<>();
+		lore.add(Component.literal("Chapter " + board.chapter() + ": " + Boards.chapterName(campaign, board.chapter()))
+				.withStyle(ChatFormatting.DARK_AQUA));
+		lore.add(cleared
 				? Component.literal("\u2714 Cleared").withStyle(ChatFormatting.GREEN)
 				: unlocked
 						? Component.literal("Click to play").withStyle(ChatFormatting.YELLOW)
-						: Component.literal("Locked: clear board " + (n - 1) + " first").withStyle(ChatFormatting.RED);
-		List<Component> lore = unlocked && !board.hint().isEmpty()
-				? List.of(status, Component.literal(board.hint()).withStyle(ChatFormatting.DARK_GRAY))
-				: List.of(status);
+						: Component.literal("Locked: clear the board before it first").withStyle(ChatFormatting.RED));
+		if (showPar && unlocked) {
+			lore.add(Component.literal("Par " + board.par() + (best > 0 ? "   Best " + best : "")
+					+ (star ? "   \u2605" : "")).withStyle(star ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+		}
+		if (unlocked && !board.hint().isEmpty()) {
+			lore.add(Component.literal(board.hint()).withStyle(ChatFormatting.DARK_GRAY));
+		}
 		stack.set(DataComponents.LORE, new ItemLore(lore));
-		if (cleared) {
+		if (star) {
 			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
 		}
 		return stack;

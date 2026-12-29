@@ -1,10 +1,10 @@
 title: Snuff
-hint: Make ice right above a flame and it drops straight onto it.
-################
-#..............#
-#..............#
-#..............#
-#.P............#
-#####.####.#####
-#####F####F#####
-################
+hint: Space makes ice diagonally below and in front of Dana. Ice right over a flame puts it out, and ice in a hole lets Dana walk across.
+par: 14
+##############
+#............#
+#............#
+#.P..........#
+####.###.###.#
+####F###F###F#
+##############

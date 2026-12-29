@@ -1,0 +1,13 @@
+title: Cut Out
+hint: Cut out just the piece over the flame, and stay on the side that still touches a wall.
+par: 12
+################
+#..............#
+#..............#
+#.P.........I.F#
+####IIIIIII#####
+####.......#####
+####.......#####
+####.F.....#####
+####.#.....#####
+################

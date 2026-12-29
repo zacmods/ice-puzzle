@@ -19,6 +19,7 @@ Usage:
   python3 tools/boardsim.py --leaps              # also allow gap jumps
   python3 tools/boardsim.py --moves              # list each solution's moves
   python3 tools/boardsim.py --puppet             # force Dana's rules (1 tall, any fall is safe)
+  python3 tools/boardsim.py classic --write-par  # store each board's par (shortest solution length)
 
 Classic boards are checked with Dana's rules (--puppet), First Person boards with
 the player's rules (--player); either flag overrides that.
@@ -44,13 +45,15 @@ DOWN = "D"
 class Board:
     def __init__(self, path):
         self.path = path
-        self.title, self.hint = "", ""
+        self.title, self.hint, self.par = "", "", None
         rows = []
         for line in Path(path).read_text().splitlines():
             if line.startswith("title:"):
                 self.title = line[6:].strip()
             elif line.startswith("hint:"):
                 self.hint = line[5:].strip()
+            elif line.startswith("par:"):
+                self.par = int(line[4:].strip())
             elif line.strip():
                 rows.append(line.rstrip())
         self.h = len(rows)
@@ -78,8 +81,10 @@ class Board:
 class Sim:
     """One mutable game state. Physics copied from IceEngine.java."""
 
-    def __init__(self, board, player, ice, flames, puppet=False):
+    def __init__(self, board, player, ice, flames, puppet=False, allow_push=True):
         self.puppet = puppet
+        self.allow_push = allow_push
+        self.last = ""  # what the last puppet move did: walk / push / climb
         self.b = board
         self.player = player
         self.ice = set(ice)
@@ -251,19 +256,22 @@ class Sim:
         """Puppet mode (Puppets.java): walking into ice pushes it; if it won't move, climb it."""
         x, y = self.player
         t = (x + d, y)
-        if t in self.ice:
+        if t in self.ice and self.allow_push:
             snapshot = (set(self.ice), set(self.flames), dict(self.moving), set(self.dirty))
             if self.push(d):
+                self.last = "push"
                 return True
             self.ice, self.flames, self.moving, self.dirty = snapshot
             self.failed = False
         if self.free(t):
             self.player = t
+            self.last = "walk"
             return self.player_gravity()
         if t in self.flames:
             return False
         if self.solid(t) and self.inside(t) and self.free((x, y + 1)) and self.free((x + d, y + 1)):
             self.player = (x + d, y + 1)
+            self.last = "climb"
             return True
         return False
 
@@ -320,9 +328,13 @@ def actions(leaps, puppet=False):
     return acts
 
 
-def solve(board, leaps=False, limit=400000, puppet=False):
+def solve(board, leaps=False, limit=400000, puppet=False, allow_wand=True, allow_push=True):
     acts = actions(leaps, puppet)
-    start = Sim(board, board.player, board.ice, board.flames, puppet)
+    if not allow_wand:
+        acts = [a for a in acts if not a[0].startswith("wand")]
+    if not allow_push:
+        acts = [a for a in acts if not a[0].startswith("push")]
+    start = Sim(board, board.player, board.ice, board.flames, puppet, allow_push)
     if not start.player_gravity():
         raise ValueError("start position is unsupported")
     key0 = (start.player, frozenset(start.ice), frozenset(start.flames))
@@ -338,7 +350,7 @@ def solve(board, leaps=False, limit=400000, puppet=False):
                 path.append(name)
             return list(reversed(path)), len(prev)
         for name, fn in acts:
-            s = Sim(board, player, ice, flames, puppet)
+            s = Sim(board, player, ice, flames, puppet, allow_push)
             if not fn(s):
                 continue
             nk = (s.player, frozenset(s.ice), frozenset(s.flames))
@@ -350,14 +362,14 @@ def solve(board, leaps=False, limit=400000, puppet=False):
     return None, len(prev)
 
 
-def render(board, player, ice, flames):
+def render(board, player, ice, flames, puppet=False):
     out = []
     for y in range(board.h - 1, -1, -1):
         row = ""
         for x in range(board.w):
             c = (x, y)
             row += ("#" if c in board.walls else "I" if c in ice else "F" if c in flames
-                    else "P" if c == player else "p" if c == (player[0], player[1] + 1) else ".")
+                    else "P" if c == player else "p" if (not puppet and c == (player[0], player[1] + 1)) else ".")
         out.append(row)
     return "\n".join(out)
 
@@ -371,6 +383,14 @@ def replay(board, path, puppet=False):
         acts[name](s)
         print(f"-- {name}")
         print(render(board, s.player, s.ice, s.flames), "\n")
+
+
+def write_par(path, par):
+    """Store the shortest solution's length as the board's par (shown in the hub, used for stars)."""
+    lines = [l for l in Path(path).read_text().splitlines() if not l.startswith("par:")]
+    at = max((i for i, l in enumerate(lines) if l.startswith(("title:", "hint:"))), default=-1) + 1
+    lines.insert(at, f"par: {par}")
+    Path(path).write_text("\n".join(lines) + "\n")
 
 
 def main():
@@ -405,6 +425,8 @@ def main():
                     lcore = sum(1 for p in lp if p.startswith(("wand", "push")))
                     line += f" | with leaps: {len(lp)} moves ({lcore} wand/push)"
             print(line)
+            if "--write-par" in args and path is not None:
+                write_par(f, len(path))
             if "--moves" in args and path:
                 print("    " + ", ".join(path))
             if show and path:

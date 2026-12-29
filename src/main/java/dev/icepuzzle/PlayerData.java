@@ -1,7 +1,9 @@
 package dev.icepuzzle;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -74,6 +76,12 @@ public final class PlayerData {
 			builder -> builder.persistent(Codec.INT).copyOnDeath()
 	);
 
+	/** Fewest moves each Classic board was cleared in, keyed "campaign:number". */
+	public static final AttachmentType<Map<String, Integer>> BEST = AttachmentRegistry.create(
+			IcePuzzle.id("best"),
+			builder -> builder.persistent(Codec.unboundedMap(Codec.STRING, Codec.INT)).copyOnDeath()
+	);
+
 	public static void init() {
 		// Loading this class registers the attachment types.
 	}
@@ -86,6 +94,25 @@ public final class PlayerData {
 	/** Board 1 is always open; each cleared board opens the next one. */
 	public static boolean isUnlocked(ServerPlayer player, Campaign campaign, int number) {
 		return number <= 1 || hasCleared(player, campaign, number - 1) || hasCleared(player, campaign, number);
+	}
+
+	/** Best (fewest) moves for a board, or 0 if never cleared with a count. */
+	public static int best(ServerPlayer player, Campaign campaign, int number) {
+		Map<String, Integer> best = player.getAttached(BEST);
+		return best == null ? 0 : best.getOrDefault(campaign.id + ":" + number, 0);
+	}
+
+	/** Record a clear in this many moves. Returns the previous best (0 if none). */
+	public static int recordMoves(ServerPlayer player, Campaign campaign, int number, int moves) {
+		String key = campaign.id + ":" + number;
+		Map<String, Integer> best = player.getAttached(BEST);
+		int previous = best == null ? 0 : best.getOrDefault(key, 0);
+		if (previous == 0 || moves < previous) {
+			Map<String, Integer> updated = best == null ? new HashMap<>() : new HashMap<>(best);
+			updated.put(key, moves);
+			player.setAttached(BEST, Map.copyOf(updated));
+		}
+		return previous;
 	}
 
 	public static void markCleared(ServerPlayer player, Campaign campaign, int number) {
