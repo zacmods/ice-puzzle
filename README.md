@@ -54,7 +54,9 @@ The hub is a small ice room where players pick boards, so nobody needs commands 
 - Anyone can go there with `/icepuzzle hub`. Players without a board are reminded of this when they join.
 - Right-click the **Classic** pedestal (chiseled packed ice) or the **First Person** pedestal (lodestone), or the sign above either one, to open that campaign's board list.
 - Board 1 is always open, and clearing a board opens the next one. Cleared boards glow, and locked boards show as barriers.
-- When you clear a board, press **N** for the next one or **X** to go back to the hub.
+- When you clear a board, press **N** for the next one or **X** to go back to the hub, or click **[Next board] [Play again] [Leave]** in chat.
+- To leave the hub, right-click the **EXIT** sign by the windows or press **X**. You go back to where you were before you came.
+- Hub and board blocks can only be broken in Creative.
 
 ### Controls
 
@@ -65,7 +67,7 @@ All of these can be rebound under **Options → Controls → Ice Puzzle**. The v
 | Walk left / right | A / D **or** ← / → | Classic |
 | Cast ice | Space **or** Right Shift | Classic (in First Person, right-click with the Ice Wand) |
 | Reset the board | R | both |
-| Leave the board (back to the hub) | X | both |
+| Leave the board (back to the hub), or leave the hub | X | both |
 | Next board, once this one's cleared | N | both |
 
 In Classic, tap the other direction to turn in place. Walking into ice pushes it, and if it can't move Dana climbs onto it. Dana is one block tall, climbs one-block steps, and can fall any distance, like the original. Falling onto a flame restarts the board. Sneaking no longer drops you off the camera; X is the way out.
@@ -78,9 +80,9 @@ Players only need `/icepuzzle hub`. Commands marked (op) are for testing and bui
 - `/icepuzzle hub build` (op) builds or moves the hub.
 - `/icepuzzle play classic <n>` / `/icepuzzle play firstperson <n>` (op) builds any board, locked or not.
 - `/icepuzzle board <n>` (op) builds board *n* of the campaign you're in.
-- `/icepuzzle next` (op) builds the next board without clearing this one first.
+- `/icepuzzle next` goes to the next board once this one is cleared (same as N).
 - `/icepuzzle reset` rebuilds the current board (same as R).
-- `/icepuzzle exit` removes the board and sends you back to where you started it, usually the hub (same as X).
+- `/icepuzzle exit` takes you off the board, back to where you started it (usually the hub), or out of the hub (same as X).
 - `/icepuzzle list [classic|firstperson]` lists the boards, with a ✔ on the ones you've cleared.
 
 ### Saving
@@ -127,13 +129,22 @@ If you change the rules in `IceEngine.java`, change them in `boardsim.py` too.
 - Save the level as a structure, or keep a clean copy to `/clone` back, so players can reset it.
 - When a flame goes out, the action bar counts the flames left within 16 blocks.
 
+## Automated tests
+
+`src/gametest/` holds a client game test that plays the mod like a person: it starts a real singleplayer world, presses the real keys (arrows, D, R, N, X), types `/icepuzzle next`, builds the hub, and checks what happened on the server.
+
+- `./gradlew runClientGameTest` runs it from the dev build.
+- `./gradlew runProductionClientGameTest` runs it against the built jar, the way a launcher loads the mod.
+
+CI runs both on every push. Screenshots from the test (board camera, hub) are pushed to the `ci-screenshots` branch.
+
 ## Tuning
 
 Constants at the top of `IceEngine.java`: `STEP_TICKS` (slide speed), `PUSH_HOLD_TICKS` (how long to walk into ice before it moves), `FLAME_SCAN_RADIUS`.
 
 ## Status
 
-Builds against 26.4.1 in CI. The ice rules, first-person play, Classic (puppet) mode and the boards have been played. The controls, exit, saving and hub haven't been played yet.
+Builds against 26.4.1 in CI, and the automated client test passes against both the dev build and the built jar. The ice rules, first-person play, Classic mode, the boards and the hub have been played. The mod's own keys (arrows, Right Shift, R, N, X) pass the automated test but didn't respond in one player's CurseForge install, which is still being looked into. The chat buttons and commands work as a fallback.
 
 Rule choices where the original game's behavior was uncertain: frozen ice can't be pushed, falling ice doesn't catch on walls, and pushed ice stops sliding after it falls.
 
