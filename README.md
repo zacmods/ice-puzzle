@@ -123,6 +123,8 @@ Classic boards are checked with Dana's rules and First Person boards with the pl
 
 `tools/design.py` is for designing Classic boards. It draws the shortest solution step by step, counts its walks, pushes, climbs and casts, and checks whether the board could be solved **without** the wand or without pushing. That way a board meant to teach a mechanic really needs it.
 
+`tools/board_sheet.py` draws a review sheet (PNG) of each chapter's boards, with titles, pars and hints. It needs Pillow (`pip install pillow`).
+
 ```
 python3 tools/design.py classic 22     # one board, solution drawn out
 python3 tools/design.py classic        # summary of every board
