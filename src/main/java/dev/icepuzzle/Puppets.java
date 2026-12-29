@@ -2,6 +2,7 @@ package dev.icepuzzle;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -9,6 +10,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -127,7 +129,16 @@ public final class Puppets {
 		player.resetFallDistance();
 
 		SESSIONS.put(player.getUUID(), new Session(level, dana, camera));
-		player.sendSystemMessage(Component.literal("Walk: A/D or \u2190/\u2192   Cast: Space or Right Shift   Reset: R   Leave: X"));
+		controlsReminder(player, "Walk: A/D or \u2190/\u2192   Cast: Space or Right Shift   Reset: R   Leave: X");
+	}
+
+	private static final Set<String> REMINDED = new HashSet<>();
+
+	/** Show a controls line once per player per kind of board, per server session. */
+	public static void controlsReminder(ServerPlayer player, String text) {
+		if (REMINDED.add(player.getUUID() + text)) {
+			player.sendSystemMessage(Component.literal(text).withStyle(ChatFormatting.DARK_GRAY));
+		}
 	}
 
 	/** Remove Dana and the camera, and take the player out of the seat. Doesn't move the player. */

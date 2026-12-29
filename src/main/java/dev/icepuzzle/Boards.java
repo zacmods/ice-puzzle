@@ -507,12 +507,15 @@ public final class Boards {
 				new PlayerData.CurrentBoard(campaign.id, number, level.dimension(), anchor.immutable()));
 
 		player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false, true));
+		// Kept to two lines so the chat doesn't cover the board.
 		player.sendSystemMessage(Component.literal(campaign.displayName + " " + board.label() + ": " + board.title()
-				+ (campaign.puppet && board.par() > 0 ? "   (par " + board.par() + ")" : "")
-				+ (board.hint().isEmpty() ? "" : "\n" + board.hint())));
-		player.sendSystemMessage(Component.empty()
+						+ (campaign.puppet && board.par() > 0 ? "  (par " + board.par() + ")  " : "  "))
+				.withStyle(ChatFormatting.AQUA)
 				.append(button("Reset", "/icepuzzle reset", ChatFormatting.YELLOW)).append(" ")
 				.append(button("Leave", "/icepuzzle exit", ChatFormatting.GRAY)));
+		if (!board.hint().isEmpty()) {
+			player.sendSystemMessage(Component.literal(board.hint()).withStyle(ChatFormatting.GRAY));
+		}
 
 		if (campaign.puppet) {
 			Puppets.start(player, level, anchor, origin, board.width(), board.height());
@@ -520,7 +523,7 @@ public final class Boards {
 			player.teleportTo(level, anchor.getX() + 0.5, anchor.getY(), anchor.getZ() + 0.5,
 					Set.of(), player.getYRot(), player.getXRot(), true);
 			player.resetFallDistance();
-			player.sendSystemMessage(Component.literal("Keys: R reset   X leave   N next (after clearing)"));
+			Puppets.controlsReminder(player, "Keys: R reset   X leave   N next (after clearing)");
 		}
 		return true;
 	}
