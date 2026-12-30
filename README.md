@@ -123,6 +123,14 @@ Classic boards are checked with Dana's rules and First Person boards with the pl
 
 `tools/design.py` is for designing Classic boards. It draws the shortest solution step by step, counts its walks, pushes, climbs and casts, and checks whether the board could be solved **without** the wand or without pushing. That way a board meant to teach a mechanic really needs it.
 
+#### Difficulty and the board generator
+
+Under Dana's rules the wand is unlimited and casting again removes ice, so most mistakes can be undone. A long par mostly measures walking. These tools measure what actually makes a board hard instead:
+
+- `tools/fastsim.c` is a fast C copy of Dana's rules that explores every reachable position. Build it with `gcc -O3 -o tools/fastsim tools/fastsim.c`, and run `python3 tools/check_fastsim.py` after any rule change to confirm it still agrees with the Python solver.
+- `tools/fastsim < board.txt` reports **traps** (share of positions that can no longer be solved), **early traps** (within 4 moves of the start), **pressure** (how many moves along the solution lead into a trap), **ways** (how many different shortest solutions; fewer means narrower), the walking share, and the setup before the first flame goes out. `tools/difficulty.py` does the same in Python, slowly.
+- `tools/generate.py OUTDIR` searches for hard, compact boards. It makes random boards with ledges, pits, thin shelves and curtains, then changes them one step at a time, keeping changes that stay solvable and score as harder. The score rewards narrow solutions, real decisions and traps; it penalizes repetitive bridge-laying, long walks, floating wall bits and extra blocks. Results still need a person to judge them, name them and tidy them up.
+
 `tools/board_sheet.py` draws a review sheet (PNG) of each chapter's boards, with titles, pars and hints. It needs Pillow (`pip install pillow`).
 
 ```
