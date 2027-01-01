@@ -199,6 +199,12 @@ class Sim:
             self.step()
         return False
 
+    def settle_start(self):
+        """The game lets unsupported starting ice fall as soon as a board is built
+        (Boards.build -> IceEngine.notifyChanged), so do the same before anything else."""
+        self.dirty |= set(self.ice)
+        return self.settle()
+
     def player_gravity(self):
         x, y = self.player
         fell = 0
@@ -335,7 +341,7 @@ def solve(board, leaps=False, limit=400000, puppet=False, allow_wand=True, allow
     if not allow_push:
         acts = [a for a in acts if not a[0].startswith("push")]
     start = Sim(board, board.player, board.ice, board.flames, puppet, allow_push)
-    if not start.player_gravity():
+    if not start.settle_start():
         raise ValueError("start position is unsupported")
     key0 = (start.player, frozenset(start.ice), frozenset(start.flames))
     prev = {key0: None}
@@ -377,7 +383,7 @@ def render(board, player, ice, flames, puppet=False):
 def replay(board, path, puppet=False):
     acts = dict(actions(True, puppet))
     s = Sim(board, board.player, board.ice, board.flames, puppet)
-    s.player_gravity()
+    s.settle_start()
     print(render(board, s.player, s.ice, s.flames), "\n")
     for name in path:
         acts[name](s)

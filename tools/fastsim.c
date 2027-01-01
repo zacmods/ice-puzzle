@@ -257,7 +257,11 @@ int main(int argc, char **argv) {
             else if (c == 'P') { s0.px = x; s0.py = y; havep = 1; }
         }
     }
-    if (!havep || !player_gravity(&s0)) { printf("error=bad_start\n"); return 0; }
+    /* The game lets unsupported starting ice fall as soon as a board is built. */
+    Bits ice_before = s0.ice;
+    s0.dirty = s0.ice;
+    if (!havep || !settle(&s0)) { printf("error=bad_start\n"); return 0; }
+    int unstable = memcmp(&ice_before, &s0.ice, sizeof(Bits)) != 0;
 
     capstates = cap;
     states = malloc(sizeof(State) * (size_t)capstates);
@@ -350,7 +354,7 @@ int main(int argc, char **argv) {
                                       "?wpck"[k], (k == 4) ? "" : (vx > ux ? ">" : vx < ux ? "<" : "^"));
         u = v;
     }
-    printf("hay=%d ", hay);
+    printf("hay=%d unstable=%d ", hay, unstable);
     printf("solvable=1 par=%d states=%d dead=%.4f early=%.4f pressure=%.3f ways=%.0f walks=%d pushes=%d climbs=%d casts=%d setup=%d path=%s\n",
            togoal[0], nstates, 1.0 - (double)alive / nstates, early ? (double)earlydead / early : 0.0,
            pressure, ways[0], walks, pushes, climbs, casts, setup, path);

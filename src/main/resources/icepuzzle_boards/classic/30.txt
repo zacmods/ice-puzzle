@@ -1,10 +1,12 @@
-title: Stopper
-hint: Two flames, and the second one is further away than it looks.
-par: 19
-###########
-#.........#
-#.........#
-#..I......#
-#PII.F....#
-##..###.F.#
-###########
+title: Chimney
+hint: Every block has a job. Some have two.
+par: 26
+########
+##...P.#
+#..I.#.#
+####.#.#
+#.#...##
+#.....F#
+##....##
+#..#I#.#
+########

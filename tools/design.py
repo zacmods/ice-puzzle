@@ -25,7 +25,7 @@ def analyse(board, puppet=True):
         return None
     acts = dict(bs.actions(True, puppet))
     s = bs.Sim(board, board.player, board.ice, board.flames, puppet)
-    s.player_gravity()
+    s.settle_start()
     frames = [("start", bs.render(board, s.player, s.ice, s.flames, puppet).split("\n"))]
     kinds = {"walk": 0, "push": 0, "climb": 0, "cast": 0}
     for name in path:

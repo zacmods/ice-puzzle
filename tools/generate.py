@@ -39,8 +39,8 @@ def analyse(rows, cap=CAP):
         if "=" in part:
             k, v = part.split("=", 1)
             m[k] = v
-    if m.get("solvable") != "1":
-        return None
+    if m.get("solvable") != "1" or m.get("unstable") == "1":
+        return None  # unsolvable, or starting ice that would shift when the board loads
     for k in ("par", "states", "walks", "pushes", "climbs", "casts", "setup", "hay"):
         m[k] = int(m[k])
     for k in ("dead", "early", "pressure", "ways"):
@@ -58,8 +58,10 @@ def score(m, par_lo, par_hi, g=None):
     decisions = m["par"] - m["walks"]
     narrow = 1.0 / (1.0 + max(0.0, m["ways"] - 1) ** 0.5)
     haystack = math.log10(max(1, m["hay"]))
-    s = (1.5 * decisions + 3.0 * haystack + 6.0 * narrow + 1.0 * m["setup"]
-         + 3.0 * m["pressure"] + 6.0 * m["early"] + 2.0 * m["dead"])
+    # Weights from playtesting: early traps didn't track how hard boards felt (they're
+    # mostly obviously-bad moves); options in reach and setup before progress did.
+    s = (1.5 * decisions + 5.0 * haystack + 6.0 * narrow + 1.5 * m["setup"]
+         + 1.0 * m["pressure"] + 1.0 * m["dead"])
     # Repetitive bridge-laying (cast, step, cast, step in a line) is work, not thinking.
     steps = m.get("path", "").split(",")
     for i in range(len(steps) - 2):
@@ -256,11 +258,22 @@ def valid(g):
 
 # ---------------------------------------------------------------- search
 
+def grid_from_rows(rows):
+    g = Grid.__new__(Grid)
+    g.h, g.w = len(rows), max(len(r) for r in rows)
+    g.c = [list(rows[g.h - 1 - y].ljust(g.w, "#")) for y in range(g.h)]
+    return g
+
+
 def search(args):
-    seed, steps, wr, hr, fr, par_lo, par_hi = args
+    seed, steps, wr, hr, fr, par_lo, par_hi, start_rows = args
     rng = random.Random(seed)
     best, best_m, best_s = None, None, -1e9
-    for _ in range(200):  # find a solvable start
+    if start_rows:  # improve an existing board: accept it even if currently broken
+        best = grid_from_rows(start_rows)
+        best_m = analyse(best.rows())
+        best_s = score(best_m, par_lo, par_hi, best) if best_m else -1e8
+    for _ in range(0 if start_rows else 200):  # find a solvable start
         g = random_board(rng, rng.randint(*wr), rng.randint(*hr), rng.randint(*fr))
         if g is None:
             continue
@@ -270,6 +283,15 @@ def search(args):
             break
     if best is None:
         return None
+    if best_m is None:  # starting from a broken board: take the first working neighbour
+        for _ in range(2000):
+            cand = mutate(rng, best)
+            m = analyse(cand.rows()) if cand else None
+            if m:
+                best, best_m, best_s = cand, m, score(m, par_lo, par_hi, cand)
+                break
+        if best_m is None:
+            return None
     cur, cur_s = best, best_s
     for step in range(steps):
         cand = mutate(rng, cur)
@@ -296,10 +318,15 @@ def main():
     ap.add_argument("--flames", default="1-3")
     ap.add_argument("--par", default="8-30")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--from", dest="start_from", help="start every search from this board file")
     a = ap.parse_args()
     rng_ = lambda s: tuple(int(v) for v in s.split("-"))
     par_lo, par_hi = rng_(a.par)
-    jobs = [(a.start + i, a.steps, rng_(a.w), rng_(a.h), rng_(a.flames), par_lo, par_hi) for i in range(a.seeds)]
+    start_rows = None
+    if a.start_from:
+        start_rows = [l for l in Path(a.start_from).read_text().splitlines()
+                      if l.strip() and not l.startswith(("title:", "hint:", "par:"))]
+    jobs = [(a.start + i, a.steps, rng_(a.w), rng_(a.h), rng_(a.flames), par_lo, par_hi, start_rows) for i in range(a.seeds)]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     results = []

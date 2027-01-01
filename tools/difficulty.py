@@ -33,7 +33,7 @@ PUPPET_ACTIONS = bs.actions(False, True)
 def explore(board, cap=60000):
     """Every reachable position: depth, and moves out as (action, kind, next position)."""
     start = bs.Sim(board, board.player, board.ice, board.flames, True)
-    if not start.player_gravity():
+    if not start.settle_start():
         return None
     s0 = (start.player, frozenset(start.ice), frozenset(start.flames))
     depth = {s0: 0}
