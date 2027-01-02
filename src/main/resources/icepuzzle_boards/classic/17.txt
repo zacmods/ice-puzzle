@@ -1,11 +1,13 @@
-title: Return Trip
-hint: Bridges carry ice too. Cross over, then send something back.
-par: 25
+title: Elevator
+hint: Ride the ice down, then get it where it needs to go.
+par: 20
 ##################
 #................#
 #................#
-#F..P..........I.#
-###.##......######
-###.##......######
-###.##......######
+#.P..............#
+####.............#
+####.............#
+####.............#
+####.........#...#
+####.........#.F.#
 ##################

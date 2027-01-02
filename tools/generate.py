@@ -66,7 +66,7 @@ def score(m, par_lo, par_hi, g=None):
     steps = m.get("path", "").split(",")
     for i in range(len(steps) - 2):
         if steps[i] == "k" and steps[i + 1] in ("w>", "w<") and steps[i + 2] == "k":
-            s -= 1.2
+            s -= 2.5
     run = 0
     for st in steps:  # long walks
         run = run + 1 if st.startswith("w") else 0

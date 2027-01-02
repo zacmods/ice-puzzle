@@ -1,8 +1,12 @@
-title: Thaw
-hint: Ice touching a wall is frozen and won't budge. Take away the ice it's holding on to.
-par: 4
-##############
-#............#
-#............#
-#.P#II.....F.#
-##############
+title: Bridge and Cut
+hint: Ice made next to a wall sticks to it, so you can build a bridge out. Cut it, and everything past the cut falls.
+par: 7
+#############
+#...........#
+#...........#
+#.P.........#
+####........#
+####........#
+####..F.....#
+####..#.....#
+#############

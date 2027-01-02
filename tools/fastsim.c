@@ -5,7 +5,7 @@
  * analysis, where the Python solver is too slow.
  *
  * Build:  gcc -O3 -march=native -o tools/fastsim tools/fastsim.c
- * Use:    tools/fastsim [max_states] < board.txt
+ * Use:    tools/fastsim [max_states] [-s] < board.txt   (-s: quick mode, out to the solution length only)
  * Output: one line of key=value metrics (see the end of main).
  *
  * If you change the rules, change IceEngine.java, boardsim.py and this file,
@@ -231,8 +231,74 @@ static int find_or_add(const State *s, int *added) {
     return nstates++;
 }
 
+/*
+ * Fallback for boards too big to explore completely: explore only out to the
+ * solution length. Gives par, hay (positions within that many moves), ways
+ * (number of shortest solutions, counted forwards) and one solution's makeup.
+ * Traps can't be measured this way, so dead/early/pressure are reported as -1.
+ */
+static int shallow(int cap, State st0) {
+    nstates = 0;
+    memset(hashtab, 0xff, sizeof(int) * hashcap);
+    int *depth = malloc(sizeof(int) * (size_t)capstates);
+    int *parent = malloc(sizeof(int) * (size_t)capstates);
+    int8_t *pkind = malloc((size_t)capstates);
+    double *cnt = malloc(sizeof(double) * (size_t)capstates);
+    int added;
+    find_or_add(&st0, &added);
+    depth[0] = 0; parent[0] = -1; pkind[0] = 0; cnt[0] = 1;
+    int par = -1; double ways = 0; int goal = -1;
+    for (int cur = 0; cur < nstates; cur++) {
+        if (par >= 0 && depth[cur] >= par) break;
+        State st = states[cur];
+        if (!any(&st.fl)) continue;
+        for (int a = 0; a < 4; a++) {
+            Sim s; memset(&s, 0, sizeof s);
+            s.px = st.p % W; s.py = st.p / W; s.ice = st.ice; s.fl = st.fl;
+            int d = (a & 1) ? 1 : -1, ok, kind;
+            if (a < 2) { ok = puppet_move(&s, d); kind = s.last; } else { ok = wand(&s, d); kind = 4; }
+            if (!ok) continue;
+            State nx = { (uint16_t)idx(s.px, s.py), s.ice, s.fl };
+            if (nx.p == st.p && !memcmp(&nx.ice, &st.ice, sizeof(Bits)) && !memcmp(&nx.fl, &st.fl, sizeof(Bits))) continue;
+            int j = find_or_add(&nx, &added);
+            if (j < 0) { printf("error=too_many_states states=%d\n", nstates); return 0; }
+            if (added) { depth[j] = depth[cur] + 1; parent[j] = cur; pkind[j] = (int8_t)kind; cnt[j] = 0; }
+            if (depth[j] == depth[cur] + 1) cnt[j] += cnt[cur];
+            if (!any(&nx.fl) && depth[j] == depth[cur] + 1) {
+                if (par < 0) { par = depth[j]; goal = j; }
+            }
+        }
+    }
+    if (par < 0) { printf("error=too_many_states states=%d\n", nstates); return 0; }
+    int hay = 0;
+    for (int i = 0; i < nstates; i++) {
+        if (depth[i] <= par) hay++;
+        if (depth[i] == par && !any(&states[i].fl)) ways += cnt[i];
+    }
+    /* walk the found solution backwards */
+    int kinds[4096], nk = 0, u = goal;
+    while (parent[u] >= 0 && nk < 4096) { kinds[nk++] = u; u = parent[u]; }
+    int walks = 0, pushes = 0, climbs = 0, casts = 0, setup = 0, firstflame = 0;
+    int nfl0 = 0; for (int i = 0; i < WORDS; i++) nfl0 += __builtin_popcountll(states[0].fl.w[i]);
+    char path[4096]; int pl = 0; path[0] = 0;
+    for (int k = nk - 1; k >= 0; k--) {
+        int v = kinds[k], kd = pkind[v], pu = parent[v];
+        if (kd == 1) walks++; else if (kd == 2) pushes++; else if (kd == 3) climbs++; else casts++;
+        if (!firstflame && (kd == 2 || kd == 4)) setup++;
+        int nfl = 0; for (int i = 0; i < WORDS; i++) nfl += __builtin_popcountll(states[v].fl.w[i]);
+        if (nfl < nfl0) firstflame = 1;
+        int vx = states[v].p % W, ux = states[pu].p % W;
+        if (pl < 4000) pl += snprintf(path + pl, sizeof path - pl, "%s%c%s", pl ? "," : "", "?wpck"[kd],
+                                      kd == 4 ? "" : (vx > ux ? ">" : vx < ux ? "<" : "^"));
+    }
+    printf("hay=%d unstable=0 solvable=1 par=%d states=%d dead=-1 early=-1 pressure=-1 ways=%.0f walks=%d pushes=%d climbs=%d casts=%d setup=%d shallow=1 path=%s\n",
+           hay, par, nstates, ways > 1e9 ? 1e9 : ways, walks, pushes, climbs, casts, setup, path);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     int cap = argc > 1 ? atoi(argv[1]) : 2000000;
+    int shallow_only = argc > 2 && !strcmp(argv[2], "-s"); /* skip the full exploration */
     char line[512], rows[MAXH][MAXW + 2]; int nr = 0;
     while (fgets(line, sizeof line, stdin)) {
         if (!strncmp(line, "title:", 6) || !strncmp(line, "hint:", 5) || !strncmp(line, "par:", 4)) continue;
@@ -273,6 +339,7 @@ int main(int argc, char **argv) {
     int *depth = malloc(sizeof(int) * (size_t)capstates);
 
     State st0 = { (uint16_t)idx(s0.px, s0.py), s0.ice, s0.fl };
+    if (shallow_only) return shallow(cap, st0);
     int added; find_or_add(&st0, &added); depth[0] = 0;
     int nedges = 0, overflow = 0;
     for (int cur = 0; cur < nstates; cur++) {
@@ -294,7 +361,7 @@ int main(int argc, char **argv) {
         }
         if (overflow) break;
     }
-    if (overflow) { printf("error=too_many_states states=%d\n", nstates); return 0; }
+    if (overflow) return shallow(cap, st0);
     edge_start[nstates] = nedges;
 
     /* reverse edges -> distance to goal */

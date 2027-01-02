@@ -1,11 +1,13 @@
-title: Valley
-hint: You could go down there. Or you could bring the bridge down instead.
-par: 18
-##################
-#................#
-#................#
-#.P..I......I..F.#
-######.....#######
-######.....#######
-######...F.#######
-##################
+title: Domino
+hint: Cut one piece and the whole column comes down. Make sure it lands where you need it.
+par: 13
+###############
+#.............#
+#.P...........#
+#####.........#
+#####..I......#
+#####..I......#
+#####IIII.....#
+#####....#....#
+#####F...#.F..#
+###############

@@ -1,11 +1,12 @@
-title: Pack Your Bags
-hint: Dana can't climb back up two blocks. Take what you need down with you.
-par: 10
+title: Point of No Return
+hint: Dana can't climb back up two blocks. Bridge, cut and push in the right order before you drop.
+par: 12
 ##################
 #................#
 #................#
-#.P..I...........#
-#########........#
 #................#
-#...........F....#
+#.P..............#
+####.............#
+####.............#
+####F.....I.....F#
 ##################

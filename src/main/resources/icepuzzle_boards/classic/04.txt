@@ -1,10 +1,8 @@
-title: Snuff
-hint: Space makes ice diagonally below and in front of Dana. Ice right over a flame puts it out, and ice in a hole lets Dana walk across.
-par: 14
+title: Thaw
+hint: Ice touching a wall is frozen and won't budge. Take away the ice it's holding on to.
+par: 4
 ##############
 #............#
 #............#
-#.P..........#
-####.###.###.#
-####F###F###F#
+#.P#II.....F.#
 ##############

@@ -1,11 +1,13 @@
-title: Overhang
-hint: Ice that falls past a thin ledge lands loose, so you can push it again.
-par: 10
-##################
-#................#
-#................#
-#.P..I...........#
-#########........#
-#................#
-#F...............#
-##################
+title: Cut Out
+hint: Cut out just the piece over the flame, and stay on the side that still touches a wall.
+par: 12
+################
+#..............#
+#..............#
+#.P.........I.F#
+####IIIIIII#####
+####.......#####
+####.......#####
+####.F.....#####
+####.#.....#####
+################

@@ -1,11 +1,12 @@
-title: Bridge Builder
-hint: Ice made next to a wall sticks to it. Keep going and you have a bridge.
-par: 15
-################
-#..............#
-#..............#
-#.P.........I.F#
-####.....#######
-####.....#######
-####.....#######
-################
+title: Curtain
+hint: You can't bridge past the curtain. Go under it, and bring a step.
+par: 16
+##################
+#.......#........#
+#.......#........#
+#.P.....#........#
+#####...#........#
+#####.........I.F#
+#####.......######
+#####.F..I..######
+##################

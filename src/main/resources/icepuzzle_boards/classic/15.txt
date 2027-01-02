@@ -1,15 +1,9 @@
-title: Pillar of Fire
-hint: Stand over the flame and cut behind you.
-par: 11
-###############
-#.............#
-#.............#
-#.P...........#
-####..........#
-####..........#
-####..........#
-####..........#
-####....F.....#
-####....#.....#
-####....#.....#
-###############
+title: Freeze Frame
+hint: Ice that touches a wall hangs on. Build what you need, then let go.
+par: 18
+#########
+#.......#
+#......I#
+#.F..I.I#
+#F##PI#.#
+#########

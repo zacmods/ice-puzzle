@@ -1,10 +1,11 @@
-title: Stepping Stone
-hint: Dana can't climb two blocks. Push ice where you need a step.
-par: 10
+title: Going Down
+hint: A cut piece falls into the pit, and down there it's a block you can push. Ice makes a good step.
+par: 14
 ################
 #..............#
 #..............#
-#..........I.F.#
-#.........######
-#.P..I....######
+#.P......#######
+####......I.F..#
+####.....#######
+####.....#######
 ################

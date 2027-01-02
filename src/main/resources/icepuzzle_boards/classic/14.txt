@@ -1,13 +1,12 @@
-title: Anchored
-hint: A bridge stuck to walls at both ends needs two cuts.
-par: 7
-###############
-#.............#
-#.............#
-#.P...........#
-####IIIIIII####
-####.......####
-####.......####
-####...F...####
-####...#...####
-###############
+title: Overhang
+hint: There's only one block up here, and two flames down there.
+par: 18
+############
+#..........#
+#.P.I......#
+#######....#
+#..........#
+#F.........#
+###..#######
+###.F#######
+############

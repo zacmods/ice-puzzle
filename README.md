@@ -41,7 +41,7 @@ Each step (every 2 ticks), moving ice is updated bottom-up in a fixed order, so 
 
 There are two campaigns, each with its own boards:
 
-- **Classic**: closest to the original game. You watch the board from a fixed camera in front of it and steer **Dana** (an Allay) around the grid. Boards are flat and 2D. 27 boards in three chapters of 9: **First Frost** (the basics), **Bridges**, and **One-Way Doors**.
+- **Classic**: closest to the original game. You watch the board from a fixed camera in front of it and steer **Dana** (an Allay) around the grid. Boards are flat and 2D. 27 boards in three chapters of 9: **First Frost** (the basics), **Cold Logic**, and **One-Way Doors**.
 - **First Person**: you're on the board yourself with the Ice Wand. For now it uses the same 10 starter boards as Classic. Later these get replaced with boards built for first person, including 3D ones.
 
 Boards are built high in the sky (y=200), so they don't damage terrain and the Classic camera has a clear view. If there's a hub, each player's boards go in their own slot beside it.

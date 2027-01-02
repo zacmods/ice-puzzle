@@ -1,11 +1,10 @@
-title: Down the Well
-hint: Ice with nothing under it falls.
-par: 3
+title: Snuff
+hint: Space makes ice diagonally below and in front of Dana. Ice right over a flame puts it out, and ice in a hole lets Dana walk across.
+par: 14
 ##############
 #............#
 #............#
-#.P..I.......#
-########.#####
-########.#####
-########F#####
+#.P..........#
+####.###.###.#
+####F###F###F#
 ##############

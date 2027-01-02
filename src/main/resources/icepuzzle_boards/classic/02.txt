@@ -1,9 +1,11 @@
-title: Step Up
-hint: Dana can climb onto anything one block high.
-par: 7
+title: Down the Well
+hint: Dana can climb one block. Ice with nothing under it falls.
+par: 5
 ##############
 #............#
 #............#
-#.......I..F.#
-#P...#########
+#.....I......#
+#P...####.####
+#########.####
+#########F####
 ##############
